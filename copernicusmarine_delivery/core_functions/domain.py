@@ -1,5 +1,6 @@
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Literal, NewType
+from typing import Literal, NewType, cast
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -247,7 +248,34 @@ class ResponseDelivery(BaseResponse):
         return GetSummaryResponse(message=message, uploads=uploads, failed_uploads=failed_uploads, deletes=deletes)
 
 
-class _BaseOperation(BaseModel):
+class FileMapping(BaseModel):
+    source: str
+    destination: str
+
+
+class Upload(BaseModel):
+    operation: Literal[OperationNames.upload] = OperationNames.upload
+    anchor: str | None = None
+    files: Sequence[str | FileMapping]
+
+    @field_validator("files", mode="after")
+    @classmethod
+    def _as_list(cls, files: Sequence[str | FileMapping]) -> list[str | FileMapping]:
+        # `Sequence` (covariant) so callers can pass a `list[str]` without type errors.
+        # Sequence does not allow to `append`, it is read-only, with this,
+        # it is always stored as a `list`, so `add` can append in place.
+        return list(files)
+
+    def add(self, file: str | FileMapping) -> None:
+        """Add a file to the operation.
+
+        :param file: Path of the file, or a `FileMapping`. See `File paths and anchors` in the documentation.
+        """
+        cast(list[str | FileMapping], self.files).append(file)
+
+
+class Delete(BaseModel):
+    operation: Literal[OperationNames.delete] = OperationNames.delete
     files: list[str]
 
     def add(self, file: str) -> None:
@@ -256,15 +284,6 @@ class _BaseOperation(BaseModel):
         :param file: Path of the file. See `File paths and anchors` in the documentation.
         """
         self.files.append(file)
-
-
-class Upload(_BaseOperation):
-    operation: Literal[OperationNames.upload] = OperationNames.upload
-    anchor: str | None = None
-
-
-class Delete(_BaseOperation):
-    operation: Literal[OperationNames.delete] = OperationNames.delete
 
 
 class DeliveryFile(BaseModel):

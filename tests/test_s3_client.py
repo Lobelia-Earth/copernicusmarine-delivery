@@ -66,10 +66,10 @@ def test_upload_multiple_files(
     s3_client,
     ingestion_bucket: str,
 ):
-    mapping = {
-        RESOURCES / "file1.txt": "data/test/file1.txt",
-        RESOURCES / "file2.txt": "data/test/file2.txt",
-    }
+    mapping = [
+        (RESOURCES / "file1.txt", "data/test/file1.txt"),
+        (RESOURCES / "file2.txt", "data/test/file2.txt"),
+    ]
     result = service.upload_multiple_files(
         mapping,
         chunk_size=megabytes_to_bytes(DEFAULT_CHUNK_SIZE_MB),
@@ -86,10 +86,10 @@ def test_upload_multiple_files(
 
 @pytest.mark.slow
 def test_upload_multiple_files_partial_failure(service: S3Client, ingestion_bucket: str):
-    mapping = {
-        RESOURCES / "file1.txt": "data/test/file1.txt",
-        Path("nonexistent/file.nc"): "data/test/missing.nc",
-    }
+    mapping = [
+        (RESOURCES / "file1.txt", "data/test/file1.txt"),
+        (Path("nonexistent/file.nc"), "data/test/missing.nc"),
+    ]
     result = service.upload_multiple_files(
         mapping,
         chunk_size=megabytes_to_bytes(DEFAULT_CHUNK_SIZE_MB),

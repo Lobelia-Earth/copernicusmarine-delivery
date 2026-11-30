@@ -1,8 +1,10 @@
 from collections import Counter
 from pathlib import Path
+from typing import Sequence
 
 from copernicusmarine_delivery.core_functions.domain import (
     APILimits,
+    FileMapping,
     InvalidDeliverySizeError,
     InvalidFilesError,
     ToUploadOperation,
@@ -54,63 +56,97 @@ def validate_delete_files(files: list[str]) -> None:
     ...
 
 
-def validate_upload_files(files: list[str], dataset_id: str, product_id: str, anchor: str | None) -> None:
+def _check_source(file: Path) -> InvalidFile | None:
+    if not file_exists(file):
+        return InvalidFile(local_path=file, reason="File path does not exist.")
+    if not file_not_empty(file):
+        return InvalidFile(local_path=file, reason="File is empty.")
+    return None
+
+
+def _warn_if_file_type_unsupported(file_path: Path) -> None:
+    # Just a warning for now
+    if not file_type_supported(file_path):
+        logger.warning(
+            "File extension is not supported. There might be some issues downstream. "
+            f"Supported file extensions are: {SUPPORTED_FILE_EXTENTIONS}"
+        )
+
+
+def _validate_mapping(file: FileMapping, dataset_id: str, product_id: str) -> InvalidFile | None:
+    source_path = Path(file.source)
+    if invalid_file := _check_source(source_path):
+        return invalid_file
+
+    destination = Path(file.destination)
+    if dataset_id in destination.parts or product_id in destination.parts:
+        return InvalidFile(
+            local_path=source_path,
+            reason=(
+                f"Destination must be the S3 MDS suffix, without product_id ({product_id}) or dataset_id ({dataset_id}): "
+                f"{file.destination}"
+            ),
+        )
+    try:
+        raise_on_wrong_key_suffix(file.destination)
+    except ValueError as error:
+        return InvalidFile(
+            local_path=source_path,
+            reason=f"Destination is not acceptable: {error} Forbidden patterns are: {FORBIDDEN_KEY_SUFFIX_PATTERNS}",
+        )
+    _warn_if_file_type_unsupported(destination)
+    return None
+
+
+def _validate_path(file: str, dataset_id: str, product_id: str, anchor: str | None) -> InvalidFile | None:
+    file_path = Path(file)
+    if invalid_file := _check_source(file_path):
+        return invalid_file
+    if anchor and anchor not in file_path.parts:
+        return InvalidFile(
+            local_path=file_path,
+            reason=f"Expected anchor ({anchor}) was not found in local path: {file_path}",
+        )
+    if not anchor:
+        if dataset_id in file_path.parts or product_id in file_path.parts:
+            return InvalidFile(
+                local_path=file_path,
+                reason=(
+                    f"No anchor specified and product_id ({product_id}) or dataset_id ({dataset_id}) found in local path: {file_path}. "
+                    "This will most probably produce an invalid S3 MDS suffix. For specific cases, please contact User Support."
+                ),
+            )
+        if file_path.is_absolute():
+            return InvalidFile(
+                local_path=file_path,
+                reason=(
+                    f"Absolute paths are only allowed if an anchor is given: {file_path}. "
+                    "This will most probably produce an invalid S3 MDS suffix. For specific cases, please contact User Support."
+                ),
+            )
+        if not acceptable_key_suffix(str(file), anchor):
+            return InvalidFile(
+                local_path=file_path,
+                reason=(
+                    f"Key suffix derived from local path is not acceptable: {file_path}. Forbidden patterns are: {FORBIDDEN_KEY_SUFFIX_PATTERNS}"
+                ),
+            )
+    _warn_if_file_type_unsupported(file_path)
+    return None
+
+
+def validate_upload_files(
+    files: Sequence[str | FileMapping], dataset_id: str, product_id: str, anchor: str | None
+) -> None:
     invalid_files = []
-    for file_str in files:
-        file = Path(file_str)
-        if not file_exists(file):
-            invalid_files.append(InvalidFile(local_path=file, reason="File path does not exist."))
-            continue
-        if not file_not_empty(file):
-            invalid_files.append(InvalidFile(local_path=file, reason="File is empty."))
-            continue
-        if anchor and anchor not in file.parts:
-            invalid_files.append(
-                InvalidFile(
-                    local_path=file,
-                    reason=f"Expected anchor ({anchor}) was not found in local path: {file}",
-                )
-            )
-            continue
-        if not anchor:
-            if dataset_id in file.parts or product_id in file.parts:
-                invalid_files.append(
-                    InvalidFile(
-                        local_path=file,
-                        reason=(
-                            f"No anchor specified and product_id ({product_id}) or dataset_id ({dataset_id}) found in local path: {file}. "
-                            "This will most probably produce an invalid S3 MDS suffix. For specific cases, please contact User Support."
-                        ),
-                    )
-                )
-                continue
-            if file.is_absolute():
-                invalid_files.append(
-                    InvalidFile(
-                        local_path=file,
-                        reason=(
-                            f"Absolute paths are only allowed if an anchor is given: {file}"
-                            "This will most probably produce an invalid S3 MDS suffix. For specific cases, please contact User Support."
-                        ),
-                    )
-                )
-                continue
-            if not acceptable_key_suffix(str(file_str), anchor):
-                invalid_files.append(
-                    InvalidFile(
-                        local_path=file,
-                        reason=(
-                            f"Key suffix derived from local path is not acceptable: {file}. Forbidden patterns are: {FORBIDDEN_KEY_SUFFIX_PATTERNS}"
-                        ),
-                    )
-                )
-        if not file_type_supported(file):
-            # Just a warning for now
-            logger.warning(
-                "File extension is not supported. There might be some issues downstream. "
-                f"Supported file extensions are: {SUPPORTED_FILE_EXTENTIONS}"
-            )
-            continue
+    for file in files:
+        invalid_file = (
+            _validate_mapping(file, dataset_id, product_id)
+            if isinstance(file, FileMapping)
+            else _validate_path(file, dataset_id, product_id, anchor)
+        )
+        if invalid_file:
+            invalid_files.append(invalid_file)
     if invalid_files:
         raise InvalidFilesError(
             invalid_files=invalid_files,

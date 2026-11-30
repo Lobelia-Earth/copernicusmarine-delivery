@@ -18,6 +18,7 @@ from copernicusmarine_delivery.core_functions.delivery_validator import (
 )
 from copernicusmarine_delivery.core_functions.domain import (
     Delete,
+    FileMapping,
     FileToUpload,
     GetPushingEntityConfigResponse,
     NoSuccessfulUploadsError,
@@ -49,23 +50,27 @@ def get_local_path_s3_keys_mapping(
     delivery_id: str,
     product_id: str,
     dataset_id: str,
-) -> dict[Path, str]:
-    return {
-        Path(file.local_path): NEW_DATA_BUCKET_PATH.format(
-            delivery_id=delivery_id,
-            product_id=product_id,
-            dataset_id=dataset_id,
-            file_name=file.key_suffix,
+) -> list[tuple[Path, str]]:
+    """(local path, S3 key) pairs. A list, not a dict: the same local file can go to several keys."""
+    return [
+        (
+            Path(file.local_path),
+            NEW_DATA_BUCKET_PATH.format(
+                delivery_id=delivery_id,
+                product_id=product_id,
+                dataset_id=dataset_id,
+                file_name=file.key_suffix,
+            ),
         )
         for file in files
-    }
+    ]
 
 
 def upload(
     ctx: ServiceContext,
     product_id: str,
     dataset_id: str,
-    files: list[str],
+    files: Sequence[str | FileMapping],
     anchor: str | None,
     raise_on_upload_error: bool,
     max_concurrent_uploads: int,
@@ -84,7 +89,7 @@ def upload(
 
     logger.debug(
         f"Creating delivery for:\n\tPU: {pushing_entity_id}\n\tProduct ID: {product_id}\n\tDataset ID: {dataset_id}"
-        f"\n\tFiles: {[Path(file).name for file in files]}"
+        f"\n\tFiles: {[Path(file).name if isinstance(file, str) else file.source for file in files]}"
     )
 
     validate_delivery_ids(pushing_entity_id, product_id, dataset_id, pushing_entity_config.pushing_entity)
@@ -459,23 +464,32 @@ def extend_draft(
 
 
 def create_and_validate_to_upload_operation(
-    files: list[str],
+    files: Sequence[str | FileMapping],
     dataset_id: str,
     product_id: str,
     anchor: str | None,
 ) -> ToUploadOperation:
     # TODO `FileToUpload` could have src/dest (if no src is given, then src == dest).
     validate_upload_files(files, dataset_id, product_id, anchor)
-    return ToUploadOperation(
-        files=[
-            FileToUpload(
-                local_path=file,
-                key_suffix=local_path_to_key_suffix(file, anchor),
-                file_size_mb=os.path.getsize(file) / (1024 * 1024),
+    to_upload_files = []
+    for file in files:
+        if isinstance(file, FileMapping):
+            to_upload_files.append(
+                FileToUpload(
+                    local_path=file.source,
+                    key_suffix=file.destination,
+                    file_size_mb=os.path.getsize(file.source) / (1024 * 1024),
+                )
             )
-            for file in files
-        ],
-    )
+        else:
+            to_upload_files.append(
+                FileToUpload(
+                    local_path=file,
+                    key_suffix=local_path_to_key_suffix(file, anchor),
+                    file_size_mb=os.path.getsize(file) / (1024 * 1024),
+                )
+            )
+    return ToUploadOperation(files=to_upload_files)
 
 
 def _put_files_to_ingestion_system(
@@ -535,16 +549,21 @@ def build_upload_operation_from_put_results(
     The S3 Path in the ingestion bucket is a temporary one (files will be removed from there once uploaded to MDS).
     Such S3 Path then would not add much relevant information to the user.
     """
-    successful_files_dict = {str(file.local_path): file for file in put_files_result.successful_files}
+    # Matched on the key suffix, not the local path: the same local file can be uploaded to several keys.
+    # Key suffixes are unique within a delivery (see `validate_delivery_duplicates`).
+    successful_files_dict = {
+        local_path_to_key_suffix(file.ingestion_system_s3_path, anchor=dataset_id): file
+        for file in put_files_result.successful_files
+    }
     upload_files = []
     for file_to_upload in to_upload_operation.files:
-        successful_s3_file = successful_files_dict.get(file_to_upload.local_path)
+        successful_s3_file = successful_files_dict.get(file_to_upload.key_suffix)
         if successful_s3_file is None:
             logger.debug(f"Removing file {file_to_upload.local_path} from upload operation.")
             continue
         upload_files.append(
             UploadFile(
-                key_suffix=local_path_to_key_suffix(successful_s3_file.ingestion_system_s3_path, anchor=dataset_id),
+                key_suffix=file_to_upload.key_suffix,
                 file_size_mb=int(file_to_upload.file_size_mb),
                 checksum=successful_s3_file.e_tag,
                 upload_start_time=successful_s3_file.upload_start_time,
