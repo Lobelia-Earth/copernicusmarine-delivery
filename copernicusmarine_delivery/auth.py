@@ -8,8 +8,7 @@ from copernicusmarine_delivery.core_functions.domain import (
     GetPushingEntityConfigResponse,
 )
 from copernicusmarine_delivery.environment_variables import (
-    get_copernicusmarine_password,
-    get_copernicusmarine_username,
+    get_copernicusmarine_credentials,
 )
 from copernicusmarine_delivery.http_client import http_client
 from copernicusmarine_delivery.logger import logger
@@ -69,11 +68,12 @@ def fetch_keycloak_token(ctx: ServiceContext) -> str:
         }
     else:
         logger.debug("Keycloak Token -> Fetching new access token")
+        username, password = get_copernicusmarine_credentials()
         data = {
             "grant_type": config.oidc_config.grant_type,
             "client_id": config.oidc_config.oidc_client_id,
-            "username": get_copernicusmarine_username(),
-            "password": get_copernicusmarine_password(),
+            "username": username,
+            "password": password,
             "scope": config.oidc_config.scope,
         }
     token_response = http_client.post(token_endpoint, data=data)
