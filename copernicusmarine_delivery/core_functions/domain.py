@@ -13,7 +13,7 @@ from delivery_common.domain import (
 )
 
 S3KeySuffix = NewType("S3KeySuffix", str)
-"""Path of a file inside the dataset, for example `subfolder/file.nc`."""
+"""Path of a file inside the dataset, for example ``subfolder/file.nc``."""
 
 S3Path = NewType("S3Path", str)
 
@@ -134,7 +134,7 @@ class ResponseUpload(BaseResponse):
     """Result of `Upload.submit`. Printing it shows a summary."""
 
     files_uploaded: list[tuple[Path, S3KeySuffix]] = Field(default_factory=list)
-    """Uploaded files, as `(local path, path inside the dataset)` pairs."""
+    """Uploaded files, as ``(local path, path inside the dataset)`` pairs."""
     files_failed: list[ErrorFile] = Field(default_factory=list)
     """Files that failed to upload, with the reason."""
 
@@ -256,7 +256,7 @@ class _BaseOperation(BaseModel):
         """Add a file to the operation.
 
         Args:
-            file: Path of the file. See "File paths and anchors" in the documentation.
+            file: Path of the file. See :ref:`File paths and anchors <file-paths-and-anchors>`.
         """
         self.files.append(file)
 
@@ -315,7 +315,10 @@ class InvalidFilesError(Exception):
 
 
 class InvalidDeliverySizeError(Exception):
-    """Raised when the number of files, a file size or the total delivery size exceeds the limits."""
+    """Raised when the number of files, a file size or the total delivery size exceeds the limits.
+
+    See :ref:`Delivery limits <delivery-limits>`.
+    """
 
     def __init__(self, limit_raised: str, details: str):
         super().__init__(f"Invalid delivery limit exceeded: {limit_raised}. Reason: {details}")

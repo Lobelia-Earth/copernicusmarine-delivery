@@ -28,7 +28,7 @@ OIDC_DISCOVERY_URL = "https://{oidc_provider_url}/.well-known/openid-configurati
 class AuthenticationError(Exception):
     """Raised when authentication fails, for example because of wrong credentials.
 
-    See "Credentials" in the documentation.
+    See :doc:`Credentials </credentials>`.
     """
 
 

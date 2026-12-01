@@ -2,7 +2,7 @@
 
 Nothing is published until `publish`. A draft is identified by its delivery ID,
 which is all that is needed to extend or publish it.
-See "Draft deliveries" in the documentation.
+See :doc:`Draft deliveries </draft-deliveries>`.
 """
 
 from copernicusmarine_delivery.core_functions.constants import (
@@ -28,10 +28,12 @@ from delivery_common.domain import Delivery as DeliveryModel
 def create(product_id: str, dataset_id: str, dry_run: bool = False, staging: bool = False, **kwargs) -> str:
     """Create an empty draft for the dataset. Nothing is uploaded and nothing is published.
 
+    See :ref:`Create a draft <draft-create>`.
+
     Args:
         product_id: ID of the product.
         dataset_id: ID of the dataset.
-        dry_run: Validate only. The draft is not saved.
+        dry_run: Validate only. The draft is not saved. See :ref:`Dry run <python-dry-run>`.
         staging: Use the staging environment instead of production.
         **kwargs: Internal, for operators only.
 
@@ -62,6 +64,7 @@ def extend(
     """Upload the operations and append them to the draft. Nothing is published.
 
     The product and the dataset are the ones of the draft.
+    See :ref:`Extend a draft <draft-extend>`.
 
     Args:
         delivery_id: ID of the draft, from `create`.
@@ -102,6 +105,8 @@ def extend(
 
 def publish(delivery_id: str, dry_run: bool = False, staging: bool = False, **kwargs) -> DeliveryModel:
     """Publish the draft as it is saved.
+
+    See :ref:`Publish a draft <draft-publish>`.
 
     Args:
         delivery_id: ID of the draft, from `create`.

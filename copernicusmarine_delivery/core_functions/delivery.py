@@ -26,8 +26,8 @@ TIMEFRAME_MAPPING = {
 TimeframeLiteral = Literal["s", "m", "h", "d", "w", "mo", "y", "all"]
 """How far back `list_deliveries` looks.
 
-`"s"` last second, `"m"` last minute, `"h"` last hour, `"d"` last day,
-`"w"` last week, `"mo"` last 30 days, `"y"` last 365 days, `"all"` no limit.
+``"s"`` last second, ``"m"`` last minute, ``"h"`` last hour, ``"d"`` last day,
+``"w"`` last week, ``"mo"`` last 30 days, ``"y"`` last 365 days, ``"all"`` no limit.
 """
 
 

@@ -59,6 +59,8 @@ delivery = delivery_status(delivery_id)
 
 With `submit`, the files are uploaded and the delivery is published in one step. To build a delivery in steps, use the `draft` module: `draft.create`, `draft.extend` and `draft.publish`. See [draft deliveries](../draft-deliveries.md) for the workflow and examples.
 
+(python-dry-run)=
+
 ## Dry run
 
 Use `dry_run=True` to validate a delivery before submitting it. The product, the dataset, the files and the [delivery limits](../best-practices.md#delivery-limits) are checked, but nothing is uploaded and no delivery is submitted. Since no delivery is submitted, you cannot check its status afterwards.

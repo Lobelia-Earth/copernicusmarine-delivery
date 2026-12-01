@@ -45,9 +45,9 @@ class Upload(_Upload):
 
     Args:
         files: Relative or absolute paths of local files.
-            See "File paths and anchors" in the documentation.
+            See :ref:`File paths and anchors <file-paths-and-anchors>`.
         anchor: Anchor used to turn the local paths into paths inside the dataset.
-            See "File paths and anchors" in the documentation.
+            See :ref:`File paths and anchors <file-paths-and-anchors>`.
 
     Example:
         >>> Upload(files=["data/file.nc"]).submit("product-id", "dataset-id")
@@ -81,13 +81,14 @@ class Upload(_Upload):
             product_id: ID of the product.
             dataset_id: ID of the dataset.
             anchor: Anchor used to turn the local paths into paths inside the dataset.
-                See "File paths and anchors" in the documentation.
+                See :ref:`File paths and anchors <file-paths-and-anchors>`.
             raise_on_upload_error: If True, stop and raise as soon as a file fails to upload.
                 By default, failed files are skipped and reported in the result.
             max_concurrent_uploads: Number of files uploaded in parallel. Defaults to 5.
             chunk_size_mb: Size in MB of the chunks of multipart uploads. Defaults to 16.
             chunk_concurrency: Number of chunks per file uploaded in parallel. Defaults to 6.
             dry_run: Validate only. Nothing is uploaded, deleted or published.
+                See :ref:`Dry run <python-dry-run>`.
             disable_progress_bar: Hide the upload progress bar.
             staging: Use the staging environment instead of production.
             **kwargs: Internal, for operators only.
@@ -127,9 +128,9 @@ class Delete(_Delete):
     It can also be part of a `Delivery`.
 
     Args:
-        files: Paths of the files inside the dataset, without `product_id/dataset_id`,
-            for example `subfolder/file.nc`.
-            See "File paths and anchors" in the documentation.
+        files: Paths of the files inside the dataset, without ``product_id/dataset_id``,
+            for example ``subfolder/file.nc``.
+            See :ref:`File paths and anchors <file-paths-and-anchors>`.
 
     Example:
         >>> Delete(files=["subfolder/file.nc"]).submit("product-id", "dataset-id")
@@ -139,7 +140,7 @@ class Delete(_Delete):
         """Add a file to delete.
 
         Args:
-            file: Path of the file inside the dataset, for example `subfolder/file.nc`.
+            file: Path of the file inside the dataset, for example ``subfolder/file.nc``.
         """
         super().add(file)
 
@@ -157,6 +158,7 @@ class Delete(_Delete):
             product_id: ID of the product.
             dataset_id: ID of the dataset.
             dry_run: Validate only. Nothing is uploaded, deleted or published.
+                See :ref:`Dry run <python-dry-run>`.
             staging: Use the staging environment instead of production.
             **kwargs: Internal, for operators only.
 
@@ -183,7 +185,8 @@ class Delivery(BaseModel):
     """A set of `Upload` and `Delete` operations published together as one delivery to a dataset.
 
     The operations are performed in order. Build it, optionally `add` more operations,
-    then call `submit`. To deliver in steps instead, use the `draft` module.
+    then call `submit`. To deliver in steps instead, use the `draft` module
+    (see :doc:`Draft deliveries </draft-deliveries>`).
 
     Args:
         operations: `Upload` and `Delete` operations, performed in the order given.
@@ -228,6 +231,7 @@ class Delivery(BaseModel):
             chunk_size_mb: Size in MB of the chunks of multipart uploads. Defaults to 16.
             chunk_concurrency: Number of chunks per file uploaded in parallel. Defaults to 6.
             dry_run: Validate only. Nothing is uploaded, deleted or published.
+                See :ref:`Dry run <python-dry-run>`.
             disable_progress_bar: Hide the upload progress bar.
             staging: Use the staging environment instead of production.
             **kwargs: Internal, for operators only.
@@ -268,7 +272,7 @@ def delivery_status(delivery_id: str, staging: bool = False, **kwargs) -> Delive
         **kwargs: Internal, for operators only.
 
     Returns:
-        The delivery, as a `DeliveryModel`. Its `status` is a `DeliveryStatus`.
+        The delivery, as a `DeliveryModel`. Its `DeliveryModel.status` is a `DeliveryStatus`.
         Print it for a summary.
 
     Raises:
@@ -288,9 +292,9 @@ def list_deliveries(timeframe: TimeframeLiteral = "mo", staging: bool = False, *
     """List the deliveries of your pushing entity created within a timeframe.
 
     Args:
-        timeframe: How far back to look. Defaults to `"mo"`.
-            `"s"` last second, `"m"` last minute, `"h"` last hour, `"d"` last day,
-            `"w"` last week, `"mo"` last 30 days, `"y"` last 365 days, `"all"` no limit.
+        timeframe: How far back to look, a `TimeframeLiteral`. Defaults to ``"mo"``.
+            ``"s"`` last second, ``"m"`` last minute, ``"h"`` last hour, ``"d"`` last day,
+            ``"w"`` last week, ``"mo"`` last 30 days, ``"y"`` last 365 days, ``"all"`` no limit.
         staging: Use the staging environment instead of production.
         **kwargs: Internal, for operators only.
 

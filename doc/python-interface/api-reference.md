@@ -62,6 +62,9 @@ All the objects below are importable from `copernicusmarine_delivery`.
 .. autoclass:: copernicusmarine_delivery.DeliveryStatus
    :members:
    :undoc-members:
+
+.. autodata:: copernicusmarine_delivery.TimeframeLiteral
+   :no-value:
 ```
 
 ## Exceptions

@@ -1,6 +1,6 @@
 import os
 from datetime import datetime, timezone
-from enum import Enum
+from enum import Enum, StrEnum
 from pathlib import Path
 from typing import Annotated, Any, Generic, TypeVar, Union
 
@@ -95,15 +95,17 @@ def raise_on_wrong_key_suffix(key_suffix: str) -> None:
             raise ValueError(f"Invalid key_suffix '{key_suffix}': it must not contain '{pattern}'.")
 
 
-class DeliveryStatus(str, Enum):
+class DeliveryStatus(StrEnum):
     """Status of a delivery in the ingestion system.
 
-    - `draft`: created or extended, not published yet.
-    - `pending`: submitted, not validated yet.
-    - `validated`: validated, the files have not reached the Marine Data Store yet.
-    - `published`: all the files have reached the Marine Data Store.
-    - `partially-failed`: only some operations succeeded. Check the error messages.
-    - `failed`: something went wrong, for example the validation did not pass.
+    - ``draft``: created or extended, not published yet.
+    - ``pending``: submitted, not validated yet.
+    - ``validated``: validated, the files have not reached the Marine Data Store yet.
+    - ``published``: all the files have reached the Marine Data Store.
+    - ``partially-failed``: only some operations succeeded. Check the error messages.
+    - ``failed``: something went wrong, for example the validation did not pass.
+
+    See :ref:`Delivery status <delivery-status>`.
     """
 
     pending = "pending"
@@ -111,7 +113,7 @@ class DeliveryStatus(str, Enum):
     validated = "validated"
     """Validated. The files have not reached the Marine Data Store yet."""
     failed = "failed"
-    """Something went wrong, for example the validation did not pass. Check `error_message`."""
+    """Something went wrong, for example the validation did not pass. Check `DeliveryModel.error_message`."""
     published = "published"
     """All the files have reached the Marine Data Store."""
     partially_failed = "partially-failed"
@@ -138,9 +140,9 @@ class DeliveryFile(BaseModel):
     """A file of a delivery operation."""
 
     key_suffix: str
-    """Path of the file inside the dataset, for example `subfolder/file.nc` or `file.nc`.
+    """Path of the file inside the dataset, for example ``subfolder/file.nc`` or ``file.nc``.
 
-    The file is uploaded to, or deleted from, `/{product_id}/{dataset_id}/{key_suffix}`
+    The file is uploaded to, or deleted from, ``/{product_id}/{dataset_id}/{key_suffix}``
     in the Marine Data Store.
     """
 
