@@ -6,6 +6,7 @@ from typing import Annotated, Any, Generic, TypeVar, Union
 
 import yaml
 from pydantic import BaseModel, Discriminator, Field, Tag, field_validator
+from typing_extensions import TypeAliasType
 
 ##############
 # Utils
@@ -257,13 +258,16 @@ def operation_discriminator(value: Any) -> str:
     return getattr(value, "operation")
 
 
-Operation = Annotated[
-    Union[
-        Annotated[UploadOperation, Tag(OperationNames.upload)],
-        Annotated[DeleteOperation, Tag(OperationNames.delete)],
+Operation = TypeAliasType(
+    "Operation",
+    Annotated[
+        Union[
+            Annotated[UploadOperation, Tag(OperationNames.upload)],
+            Annotated[DeleteOperation, Tag(OperationNames.delete)],
+        ],
+        Field(discriminator=Discriminator(operation_discriminator)),
     ],
-    Field(discriminator=Discriminator(operation_discriminator)),
-]
+)
 
 
 class Delivery(BaseModel):
