@@ -25,8 +25,10 @@ OIDC_DISCOVERY_URL = "https://{oidc_provider_url}/.well-known/openid-configurati
 
 
 class AuthenticationError(Exception):
-    """Authentication Error is raised if the token response from the Keycloak service
-    returns >= 400"""
+    """Raised when authentication fails, for example because of wrong credentials.
+
+    See :doc:`Credentials </credentials>`.
+    """
 
 
 def _keycloak_error_message(response: requests.Response) -> str:

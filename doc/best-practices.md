@@ -1,5 +1,7 @@
 # Best practices
 
+(delivery-limits)=
+
 ## Delivery limits
 
 The ingestion system enforces the following limits **per delivery**:

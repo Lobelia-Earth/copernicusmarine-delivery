@@ -31,6 +31,8 @@ Do not use a draft delivery if you need the data published immediately. It takes
 
 See [draft deliveries](draft-deliveries.md) to create, extend and publish a draft.
 
+(delivery-status)=
+
 ### Delivery status
 
 A delivery has one of these five statuses:
@@ -61,6 +63,8 @@ copernicusmarine get --dataset-id DATASET_ID --staging --dry-run --filter "*FILT
 ```
 
 For further information, please refer to the official “MDS Upload Validation Process” document.
+
+(file-paths-and-anchors)=
 
 ## Folder structure and path
 

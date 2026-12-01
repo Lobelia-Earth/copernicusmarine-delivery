@@ -1,8 +1,8 @@
-"""
-Build a delivery in steps through a draft: create an empty draft, extend it with operations, publish it.
+"""Build a delivery in steps: `create` an empty draft, `extend` it with operations, `publish` it.
 
-Nothing is published until :py:func:`publish`. A draft is identified by its delivery ID,
+Nothing is published until `publish`. A draft is identified by its delivery ID,
 which is all that is needed to extend or publish it.
+See :doc:`Draft deliveries </draft-deliveries>`.
 """
 
 from copernicusmarine_delivery.core_functions.constants import (
@@ -26,17 +26,19 @@ from delivery_common.domain import Delivery as DeliveryModel
 
 
 def create(product_id: str, dataset_id: str, dry_run: bool = False, staging: bool = False, **kwargs) -> str:
-    """
-    Create an empty draft for the dataset. Nothing is uploaded and nothing is published.
+    """Create an empty draft for the dataset. Nothing is uploaded and nothing is published.
 
     See :ref:`Create a draft <draft-create>`.
 
-    :param product_id: The ID of the product.
-    :param dataset_id: The ID of the dataset.
-    :param dry_run: Validate without saving the draft.
-    :param staging: Use the staging environment instead of production.
+    Args:
+        product_id: ID of the product.
+        dataset_id: ID of the dataset.
+        dry_run: Validate only. The draft is not saved. See :ref:`Dry run <python-dry-run>`.
+        staging: Use the staging environment instead of production.
+        **kwargs: Internal, for operators only.
 
-    :return: The delivery ID of the draft. Keep it: it is needed to extend and publish the draft.
+    Returns:
+        The delivery ID of the draft. Keep it: `extend` and `publish` need it.
     """
     draft = _create_draft(
         product_id=product_id,
@@ -59,25 +61,32 @@ def extend(
     staging: bool = False,
     **kwargs,
 ) -> ResponseDelivery:
-    """
-    Upload the operations and append them to the draft ``delivery_id``. Nothing is published.
+    """Upload the operations and append them to the draft. Nothing is published.
 
-    Raises if the draft is not found, for example if it is already published, or if there are no operations.
     The product and the dataset are the ones of the draft.
-
     See :ref:`Extend a draft <draft-extend>`.
 
-    :param delivery_id: The ID of the draft, from :py:func:`create`.
-    :param operations: The :class:`~copernicusmarine_delivery.Upload` and :class:`~copernicusmarine_delivery.Delete` operations to append.
-    :param raise_on_upload_error: If True, raise an exception and stop if any file fails to upload. By default, the upload will continue and skip any files that fail to upload.
-    :param max_concurrent_uploads: The maximum number of parallel threads that will be used to upload files. Defaults to 5.
-    :param chunk_size_mb: The chunk size (in MB) in which the files will be split into for multipart uploads. Defaults to 16 MB.
-    :param chunk_concurrency: The number of chunks per file that will be uploaded in parallel in multipart uploads. Defaults to 6.
-    :param dry_run: Validate without performing any actual operation in S3.
-    :param staging: Use the staging environment instead of production.
+    Args:
+        delivery_id: ID of the draft, from `create`.
+        operations: `Upload` and `Delete` operations to append, in order.
+        raise_on_upload_error: If True, stop and raise as soon as a file fails to upload.
+            By default, failed files are skipped and reported in the result.
+        max_concurrent_uploads: Number of files uploaded in parallel. Defaults to 5.
+        chunk_size_mb: Size in MB of the chunks of multipart uploads. Defaults to 16.
+        chunk_concurrency: Number of chunks per file uploaded in parallel. Defaults to 6.
+        dry_run: Validate only. Nothing is uploaded and the draft is not changed.
+        disable_progress_bar: Hide the upload progress bar.
+        staging: Use the staging environment instead of production.
+        **kwargs: Internal, for operators only.
 
-    :return: :py:obj:`~copernicusmarine_delivery.ResponseDelivery` object containing the result of the extension.
-    """  # noqa
+    Returns:
+        The result of the extension, as a `ResponseDelivery`. Print it for a summary.
+
+    Raises:
+        ValueError: No operations.
+        DraftDeliveryNotFoundError: The draft is not found, for example because it is
+            already published.
+    """
     if not operations:
         raise ValueError("No operations to add to the draft.")
     response, _ = _extend_draft(
@@ -95,18 +104,22 @@ def extend(
 
 
 def publish(delivery_id: str, dry_run: bool = False, staging: bool = False, **kwargs) -> DeliveryModel:
-    """
-    Publish the draft ``delivery_id`` as it is saved.
-
-    Raises if the draft is not found, for example if it is already published.
+    """Publish the draft as it is saved.
 
     See :ref:`Publish a draft <draft-publish>`.
 
-    :param delivery_id: The ID of the draft, from :py:func:`create`.
-    :param dry_run: Validate without publishing.
-    :param staging: Use the staging environment instead of production.
+    Args:
+        delivery_id: ID of the draft, from `create`.
+        dry_run: Validate only. The draft is not published.
+        staging: Use the staging environment instead of production.
+        **kwargs: Internal, for operators only.
 
-    :return: DeliveryModel object of the published delivery.
+    Returns:
+        The published delivery, as a `DeliveryModel`. Print it for a summary.
+
+    Raises:
+        DraftDeliveryNotFoundError: The draft is not found, for example because it is
+            already published.
     """
     return _publish_draft(
         delivery_id=delivery_id,
