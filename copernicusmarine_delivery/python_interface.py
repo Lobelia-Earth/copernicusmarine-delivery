@@ -58,6 +58,7 @@ class Upload(_Upload):
 
         Args:
             file: Relative or absolute path of a local file.
+                See :ref:`File paths and anchors <file-paths-and-anchors>`.
         """
         super().add(file)
 
@@ -65,7 +66,6 @@ class Upload(_Upload):
         self,
         product_id: str,
         dataset_id: str,
-        anchor: str | None = None,
         raise_on_upload_error: bool = False,
         max_concurrent_uploads: int = MAX_CONCURRENT_UPLOADS,
         chunk_size_mb: int = DEFAULT_CHUNK_SIZE_MB,
@@ -80,8 +80,6 @@ class Upload(_Upload):
         Args:
             product_id: ID of the product.
             dataset_id: ID of the dataset.
-            anchor: Anchor used to turn the local paths into paths inside the dataset.
-                See :ref:`File paths and anchors <file-paths-and-anchors>`.
             raise_on_upload_error: If True, stop and raise as soon as a file fails to upload.
                 By default, failed files are skipped and reported in the result.
             max_concurrent_uploads: Number of files uploaded in parallel. Defaults to 5.
@@ -109,7 +107,7 @@ class Upload(_Upload):
             product_id=product_id,
             dataset_id=dataset_id,
             files=self.files,
-            anchor=anchor,
+            anchor=self.anchor,
             raise_on_upload_error=raise_on_upload_error,
             max_concurrent_uploads=max_concurrent_uploads,
             chunk_size_bytes=megabytes_to_bytes(chunk_size_mb),

@@ -45,5 +45,6 @@ The file location defaults to `~/.copernicusmarine/.copernicusmarine-credentials
 
 Make sure the account stored in the file is your **Pushing Entity** account (see [Account](#account)).
 
-> [!WARNING]
-> **Legacy credentials are not supported.** The toolbox also recognizes legacy configurations (`~/motuclient/motuclient-python.ini`, `~/.netrc` and `~/_netrc`) for its own `get` and `subset` commands. `copernicusmarine-delivery` does **not** read them. Only the `.copernicusmarine-credentials` file written by `copernicusmarine login`, or the environment variables, are supported.
+```{warning}
+**Legacy credentials are not supported.** The toolbox also recognizes legacy configurations (`~/motuclient/motuclient-python.ini`, `~/.netrc` and `~/_netrc`) for its own `get` and `subset` commands. `copernicusmarine-delivery` does **not** read them. Only the `.copernicusmarine-credentials` file written by `copernicusmarine login`, or the environment variables, are supported.
+```
