@@ -309,10 +309,14 @@ def ingestion_service(s3_client, mock_keycloak, monkeypatch):
 
         return httpx.Response(404)
 
-    mock_client = httpx.Client(transport=httpx.MockTransport(_handler))
+    transport = httpx.MockTransport(_handler)
+    mock_client = httpx.Client(transport=transport)
     monkeypatch.setattr("copernicusmarine_delivery.http_client.http_client", mock_client)
     monkeypatch.setattr("copernicusmarine_delivery.core_functions.delivery.http_client", mock_client)
-    monkeypatch.setattr("copernicusmarine_delivery.auth.http_client", mock_client)
+    # auth uses a fresh client per call (closed via `with`), so the factory must return a new one each time
+    monkeypatch.setattr(
+        "copernicusmarine_delivery.auth.get_auth_http_client", lambda: httpx.Client(transport=transport)
+    )
     monkeypatch.setattr("copernicusmarine_delivery.s3_client.http_client", mock_client)
 
     yield mock_client
