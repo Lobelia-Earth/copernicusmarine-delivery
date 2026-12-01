@@ -26,10 +26,16 @@ release = version
 extensions = [
     "myst_parser",
     "sphinx.ext.autodoc",
+    "sphinx.ext.napoleon",
     "sphinx_copybutton",
     "sphinx_click",
     "sphinxcontrib.autodoc_pydantic",
 ]
+
+# Google-style docstrings (Args/Returns/Raises): readable in editors on hover.
+napoleon_google_docstring = True
+napoleon_numpy_docstring = False
+napoleon_attr_annotations = True
 
 # Show `Path` instead of `pathlib.Path` in types.
 python_use_unqualified_type_names = True

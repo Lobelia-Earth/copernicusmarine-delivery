@@ -24,6 +24,11 @@ TIMEFRAME_MAPPING = {
 }
 
 TimeframeLiteral = Literal["s", "m", "h", "d", "w", "mo", "y", "all"]
+"""How far back `list_deliveries` looks.
+
+`"s"` last second, `"m"` last minute, `"h"` last hour, `"d"` last day,
+`"w"` last week, `"mo"` last 30 days, `"y"` last 365 days, `"all"` no limit.
+"""
 
 
 def create_delivery(
@@ -157,7 +162,7 @@ def get_deliveries(
     return sorted(
         [Delivery(**delivery_data) for delivery_data in response.json()["deliveries"]],
         key=lambda d: d.delivery_id,
-        reverse=True,
+        reverse=False,
     )
 
 

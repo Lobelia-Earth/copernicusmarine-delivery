@@ -69,6 +69,8 @@ All the objects below are importable from `copernicusmarine_delivery`.
 ```{eval-rst}
 .. autoexception:: copernicusmarine_delivery.AuthenticationError
 
+.. autoexception:: copernicusmarine_delivery.DraftDeliveryNotFoundError
+
 .. autoexception:: copernicusmarine_delivery.InvalidDeliveryIdsError
 
 .. autoexception:: copernicusmarine_delivery.InvalidDeliverySizeError

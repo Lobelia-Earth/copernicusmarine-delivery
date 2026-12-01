@@ -40,7 +40,7 @@ class PushingEntity(BaseModel):
 
 
 class InvalidDeliveryIdsError(Exception):
-    """Raised when one or more IDs in the delivery are not expected."""
+    """Raised when the product ID or dataset ID is not one your pushing entity can deliver to."""
 
     def __init__(self, message: str):
         super().__init__(message)
@@ -52,11 +52,11 @@ class PushingEntities(BaseModel):
 
     def model_post_init(self, __context: Any) -> None:
         self._by_product_and_dataset_id = {
-        (product.product_id, dataset_id): pushing_entity
-        for pushing_entity in self.pushing_entities
-        for product in pushing_entity.products
-        for dataset_id in product.datasets
-    }
+            (product.product_id, dataset_id): pushing_entity
+            for pushing_entity in self.pushing_entities
+            for product in pushing_entity.products
+            for dataset_id in product.datasets
+        }
 
     @classmethod
     def from_stream(cls, bytes: bytes) -> "PushingEntities":
@@ -96,12 +96,28 @@ def raise_on_wrong_key_suffix(key_suffix: str) -> None:
 
 
 class DeliveryStatus(str, Enum):
+    """Status of a delivery in the ingestion system.
+
+    - `draft`: created or extended, not published yet.
+    - `pending`: submitted, not validated yet.
+    - `validated`: validated, the files have not reached the Marine Data Store yet.
+    - `published`: all the files have reached the Marine Data Store.
+    - `partially-failed`: only some operations succeeded. Check the error messages.
+    - `failed`: something went wrong, for example the validation did not pass.
+    """
+
     pending = "pending"
+    """Submitted, not validated yet."""
     validated = "validated"
+    """Validated. The files have not reached the Marine Data Store yet."""
     failed = "failed"
+    """Something went wrong, for example the validation did not pass. Check `error_message`."""
     published = "published"
+    """All the files have reached the Marine Data Store."""
     partially_failed = "partially-failed"
+    """Only some of the operations succeeded. Check the files' error messages."""
     draft = "draft"
+    """Created or extended, not published yet."""
 
 
 class OperationNames(str, Enum):
@@ -119,11 +135,14 @@ class GetSummaryResponse(BaseModel):
 
 
 class DeliveryFile(BaseModel):
-    #: File path. Only the part specific to the dataset and defined by the pushing entity.
-    #: Example: "subfolder/file.nc" or "file.nc"
-    #: In the case of an upload, it will be uploaded to the Marine datastore as "/{product_id}/{dataset_id}/{key_suffix}".
-    #: Similarly for a delete, the file will be deleted from the Marine datastore at "/{product_id}/{dataset_id}/{key_suffix}".
+    """A file of a delivery operation."""
+
     key_suffix: str
+    """Path of the file inside the dataset, for example `subfolder/file.nc` or `file.nc`.
+
+    The file is uploaded to, or deleted from, `/{product_id}/{dataset_id}/{key_suffix}`
+    in the Marine Data Store.
+    """
 
     # Relevant especially when Delivery created without the toolbox.
     @field_validator("key_suffix")
@@ -132,8 +151,8 @@ class DeliveryFile(BaseModel):
         raise_on_wrong_key_suffix(v)
         return v
 
-    #: Optional error message if the file failed.
     error_message: str | None = None
+    """Error message if the operation failed for this file."""
 
     def get_summary(self) -> str:
         summary = f"\t\tfile: {self.key_suffix}"
@@ -143,17 +162,20 @@ class DeliveryFile(BaseModel):
 
 
 class UploadFile(DeliveryFile):
+    """A file of an upload operation."""
+
     file_size_mb: int
-    #: checksum of uploaded file.
+    """Size of the file in MB."""
     checksum: str
-    #: Upload start time from the users machine to the OPDV system in seconds.
+    """Checksum of the uploaded file."""
     upload_start_time: str | None
-    #: Upload end time from the users machine to the OPDV system in seconds.
+    """Time the upload of the file started."""
     upload_end_time: str | None
+    """Time the upload of the file ended."""
 
 
 class DeleteFile(DeliveryFile):
-    pass
+    """A file of a delete operation."""
 
 
 FileT = TypeVar("FileT", bound=DeliveryFile)
@@ -243,46 +265,46 @@ Operation = Annotated[
 
 
 class Delivery(BaseModel):
-    #: Unique identifier for the delivery. Contains a date that is not in UTC.
+    """A delivery as recorded by the ingestion system, with its operations and status.
+
+    Returned by `delivery_status`, `list_deliveries` and `draft.publish`.
+    Printing it shows a summary.
+    """
+
     delivery_id: str
-    #: Unique identifier for the pushing entity.
+    """Unique identifier of the delivery. Contains a date that is not in UTC."""
     pushing_entity_id: str
-    #: Unique identifier for the product.
+    """Identifier of the pushing entity."""
     product_id: str
-    #: Unique identifier for the dataset.
+    """Identifier of the product."""
     dataset_id: str
-    #: List of operations associated with the delivery.
-    #: These operations will be done sequentially in the order they are listed.
+    """Identifier of the dataset."""
     operations: list[Operation] = Field(default_factory=list)
-    #: Creation timestamp of the delivery in ISO 8601 format (UTC).
-    #: As a producer, do not set.
-    #: Corresponds to the time the server received the delivery request.
-    #: Not necessarily the time the delivery was created by the client/user.
+    """Operations of the delivery, performed in the order they are listed."""
     creation_timestamp: str | None = None
-
-    #: status of the delivery in the OPDV system.
-    #: pending: The delivery has not been validated yet by the OPDV system.
-    #: validated: The delivery has been validated by the OPDV system. The files have not reached the MDS yet.
-    #: published: All the files have reached their destination in the MDS.
-    #: partially-failed: Only some of the operations succeeded. Check the error messages for details.
-    #: failed: Something went wrong along the way, for example the validation did not pass.
+    """Time the server received the delivery, in ISO 8601 format (UTC). Set by the server."""
     status: DeliveryStatus = Field(default=DeliveryStatus.pending)
-    #: last updated status timestamp in ISO 8601 format (UTC)
+    """Status of the delivery. See `DeliveryStatus` for the meaning of each value."""
     status_timestamp: str | None = None
-    #: Optional error message if something failed or partially failed.
-    #: Please check the individual files for more details.
-    #: For further help, please contact the User Support team.
+    """Time of the last status update, in ISO 8601 format (UTC)."""
     error_message: str | None = None
+    """Error message if the delivery failed or partially failed.
 
-    #: True while the delivery is a draft (created or extended, not yet published).
+    Check the individual files for details. For further help, contact User Support.
+    """
     is_draft: bool = False
+    """True while the delivery is a draft (created or extended, not published yet)."""
 
     def is_succesful(self) -> bool:
         return self.status not in (DeliveryStatus.failed, DeliveryStatus.partially_failed)
 
     def get_summary(self, show_all: bool) -> str:
         to_print: str = ""
-        to_print += f"[DELIVERY] {self.delivery_id} for pushing entity {self.pushing_entity_id}\n"
+        if self.is_draft:
+            to_print += "[DRAFT DELIVERY] "
+        else:
+            to_print += "[DELIVERY] "
+        to_print += f"{self.delivery_id} for pushing entity {self.pushing_entity_id}\n"
         to_print += f"\tproduct_id: {self.product_id}\n"
         to_print += f"\tdataset_id: {self.dataset_id}\n"
         to_print += f"\tstatus: {self.status.value}\n"
@@ -322,10 +344,12 @@ class Delivery(BaseModel):
 
 
 class ErrorResponseFile(BaseModel):
-    """Generic class for any invalid or errored file"""
+    """A local file that is invalid or failed, with the reason."""
 
     local_path: Path
+    """Path of the local file."""
     reason: str
+    """Why the file is invalid or failed."""
 
     def __str__(self) -> str:
         return f"{self.local_path}: {self.reason}"
