@@ -15,13 +15,19 @@ class ServiceContext:
     on_behalf_of: str | None = None
 
 
+API_VERSION = "v1"
+
+
 def get_ingestion_service_url(staging: bool = False) -> str:
-    # A shorcut for testing purposes.
+    """Versioned base URL of the ingestion service."""
+    # A shorcut for testing purposes (host only, the version is appended).
     if url := os.getenv("COPERNICUSMARINE_SERVICE_INGESTION_URL"):
-        return url
-    if staging:
-        return "https://opdv-api-dta.marine.copernicus.eu"
-    return "https://opdv-api.marine.copernicus.eu"
+        host = url.rstrip("/")
+    elif staging:
+        host = "https://opdv-api-dta.marine.copernicus.eu"
+    else:
+        host = "https://opdv-api.marine.copernicus.eu"
+    return f"{host}/{API_VERSION}"
 
 
 def build_context(staging: bool = False, on_behalf_of: str | None = None) -> ServiceContext:
