@@ -62,7 +62,7 @@ def load_draft(
     if ctx.on_behalf_of:
         params["on_behalf_of"] = ctx.on_behalf_of
     response = http_client.get(
-        f"{ctx.ingestion_service_url}/v1/delivery",
+        f"{ctx.ingestion_service_url}/delivery",
         headers={"Authorization": f"Bearer {fetch_keycloak_token(ctx)}"},
         params=params,
     )
@@ -117,16 +117,16 @@ def create_and_upload_delivery(
         return delivery
 
     if publish:
-        logger.debug(f"POSTing delivery to ingestion service at {ctx.ingestion_service_url}/v1/delivery")
+        logger.debug(f"POSTing delivery to ingestion service at {ctx.ingestion_service_url}/delivery")
         response = http_client.post(
-            f"{ctx.ingestion_service_url}/v1/delivery",
+            f"{ctx.ingestion_service_url}/delivery",
             json=delivery.model_dump(by_alias=True),
             headers={"Authorization": f"Bearer {fetch_keycloak_token(ctx)}"},
         )
     else:
-        logger.debug(f"PUTting draft delivery to ingestion service at {ctx.ingestion_service_url}/v1/delivery")
+        logger.debug(f"PUTting draft delivery to ingestion service at {ctx.ingestion_service_url}/delivery")
         response = http_client.put(
-            f"{ctx.ingestion_service_url}/v1/delivery",
+            f"{ctx.ingestion_service_url}/delivery",
             json=delivery.model_dump(by_alias=True),
             headers={"Authorization": f"Bearer {fetch_keycloak_token(ctx)}"},
         )
@@ -153,7 +153,7 @@ def get_deliveries(
         params["on_behalf_of"] = ctx.on_behalf_of
 
     response = http_client.get(
-        f"{ctx.ingestion_service_url}/v1/delivery",
+        f"{ctx.ingestion_service_url}/delivery",
         headers={"Authorization": f"Bearer {fetch_keycloak_token(ctx)}"},
         params=params,
     )
