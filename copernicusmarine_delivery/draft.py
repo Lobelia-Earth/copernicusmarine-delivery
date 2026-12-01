@@ -75,6 +75,7 @@ def extend(
         chunk_size_mb: Size in MB of the chunks of multipart uploads. Defaults to 16.
         chunk_concurrency: Number of chunks per file uploaded in parallel. Defaults to 6.
         dry_run: Validate only. Nothing is uploaded and the draft is not changed.
+            See :ref:`Dry run <python-dry-run>`.
         disable_progress_bar: Hide the upload progress bar.
         staging: Use the staging environment instead of production.
         **kwargs: Internal, for operators only.
@@ -111,6 +112,7 @@ def publish(delivery_id: str, dry_run: bool = False, staging: bool = False, **kw
     Args:
         delivery_id: ID of the draft, from `create`.
         dry_run: Validate only. The draft is not published.
+            See :ref:`Dry run <python-dry-run>`.
         staging: Use the staging environment instead of production.
         **kwargs: Internal, for operators only.
 

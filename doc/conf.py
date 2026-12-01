@@ -65,9 +65,14 @@ myst_enable_extensions = [
 
 _limits = get_config(get_ingestion_service_url()).api_limits
 _recommended_delivery_size_gb = _limits.max_delivery_size_gb * 0.95
+_recommended_file_size_gb = _limits.max_file_size_gb * 0.95
+_recommended_files = int(_limits.max_number_of_files_per_delivery * 0.95)
 myst_substitutions = {
     "recommended_delivery_size_gb": f"{_recommended_delivery_size_gb:g}",
     "recommended_delivery_size_bytes": f"{round(_recommended_delivery_size_gb * 1024**3):,}",
+    "recommended_file_size_gb": f"{_recommended_file_size_gb:g}",
+    "recommended_file_size_bytes": f"{round(_recommended_file_size_gb * 1024**3):,}",
+    "recommended_files": f"{_recommended_files:,}".replace(",", "."),
     "max_files": f"{_limits.max_number_of_files_per_delivery:,}".replace(",", "."),
     "max_delivery_size_gb": f"{_limits.max_delivery_size_gb:g}",
     "max_file_size_gb": f"{_limits.max_file_size_gb:g}",

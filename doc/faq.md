@@ -12,7 +12,7 @@ You need a Copernicus Marine account configured as your Pushing Entity. See [the
 
 ### How many files and how much data can I send in one delivery?
 
-At most 150 files to upload and 50 GB per delivery, and no single file can be bigger than 50 GB. See [delivery limits](best-practices.md#delivery-limits).
+At most {{ max_files }} files to upload and {{ max_delivery_size_gb }} GB per delivery, and no single file can be bigger than {{ max_file_size_gb }} GB. See [delivery limits](best-practices.md#delivery-limits).
 
 ### What can I do if my data is bigger than the limits?
 

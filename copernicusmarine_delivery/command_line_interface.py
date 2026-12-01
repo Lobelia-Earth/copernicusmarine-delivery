@@ -106,7 +106,7 @@ _shared_options = [
     click.option(
         "--save-delivery-json",
         is_flag=True,
-        help="Output delivery document to a json file named with the deliveryID.",
+        help="Save the delivery document to a JSON file named after the delivery ID.",
     ),
     click.option(
         "--show-less",
@@ -120,17 +120,17 @@ _shared_options = [
         show_default=True,
         help="Output format.",
     ),
-    click.option(
-        "--dry-run",
-        is_flag=True,
-        help="Validate the upload without performing any actual operation in S3.",
-    ),
 ]
 
+dry_run_option = click.option(
+    "--dry-run",
+    is_flag=True,
+    help="Validate only. Nothing is uploaded, deleted or published.",
+)
+
 _FILE_HELP = (
-    "A path to a yaml file that describes the deliver, "
-    "containing a set of operations [upload, delete] and their relative files."
-    "See the documentation for the format of the delivery file."
+    "Path to a YAML file describing the operations [upload, delete] of the delivery. "
+    "See the documentation for its format."
 )
 
 file_option = click.option("--file", required=True, help=_FILE_HELP)
@@ -144,11 +144,8 @@ anchor_option = click.option(
     required=False,
     default=None,
     help=(
-        """
-        If set, anything before and up to such anchor will be removed
-        from the given path upon uploading to the ingestion bucket.
-        For more information, please refer to the documentation and, in particular, the `Folder structure and path` section.
-        """
+        "Anchor used to turn the local paths into paths inside the dataset. "
+        "See the `Folder structure and path` section of the documentation."
     ),
 )
 
@@ -208,36 +205,34 @@ _upload_shared_options = [
     click.option(
         "--raise-on-upload-error",
         is_flag=True,
-        help="Raise an exception and stop the delivery if any file fails to upload. "
-        "By default, the delivery will continue and skip any files that fail to upload.",
+        help="Stop and raise as soon as a file fails to upload. "
+        "By default, failed files are skipped and reported in the result.",
     ),
     click.option(
         "--max-concurrent-uploads",
         type=int,
         default=MAX_CONCURRENT_UPLOADS,
         show_default=True,
-        help="The maximum number of parallel threads that will be used to upload files defined in the `sources` attribute. Defaults to 5.",
+        help="Number of files uploaded in parallel.",
     ),
     click.option(
         "--chunk-size-mb",
         type=int,
         default=DEFAULT_CHUNK_SIZE_MB,
         show_default=True,
-        help="The chunk size (in MB) in which the files will be split into for multipart uploads. Defaults to 16 MB.",
+        help="Size in MB of the chunks of multipart uploads.",
     ),
     click.option(
         "--chunk-concurrency",
         type=int,
         default=CHUNK_CONCURRENCY,
         show_default=True,
-        help="Number of parts uploaded in parallel per file (multipart upload).",
+        help="Number of chunks per file uploaded in parallel.",
     ),
     click.option(
         "--disable-progress-bar",
         is_flag=True,
-        default=False,
-        show_default=True,
-        help="Set this argument if you want to disable the progress bar",
+        help="Hide the upload progress bar.",
     ),
 ]
 
@@ -279,6 +274,7 @@ def cli(max_content_width=200) -> None:
 @cli.command()
 @file_option
 @base_options
+@dry_run_option
 @upload_shared_options
 @pushing_entity_id_option
 @staging_option
@@ -300,8 +296,7 @@ def delivery(
     output: str = "text",
     disable_progress_bar: bool = False,
 ) -> None:
-    """Perform a delivery with multiple operations [upload, delete]."""
-
+    """Run the operations of a delivery file in order and publish them as one delivery."""
     with open(file) as f:
         delivery_file = DeliveryFile.model_validate(yaml.safe_load(f))
 
@@ -341,7 +336,7 @@ def draft_group() -> None:
 
 @draft_group.command("create")
 @id_options
-@click.option("--dry-run", is_flag=True, help="Validate without saving the draft.")
+@click.option("--dry-run", is_flag=True, help="Validate only. The draft is not saved.")
 @click.option(
     "--output",
     type=click.Choice(["text", "json"]),
@@ -361,7 +356,10 @@ def create_draft(
     output: str = "text",
     staging: bool = False,
 ) -> None:
-    """Create an empty draft delivery. Its delivery ID is printed."""
+    """Create an empty draft for the dataset. Nothing is uploaded and nothing is published.
+
+    Its delivery ID is printed.
+    """
     draft = _create_draft(
         product_id=product_id,
         dataset_id=dataset_id,
@@ -373,25 +371,21 @@ def create_draft(
 
 @draft_group.command("extend")
 @optional_file_option
-@click.option("--delivery-id", type=str, required=True, help="ID of the draft delivery to extend.")
+@click.option("--delivery-id", type=str, required=True, help="ID of the draft, from `draft create`.")
 @click.option(
     "--operation",
     type=click.Choice(["upload", "delete"]),
-    help="Specify when creating a draft with a single operation.",
+    help="Type of the single operation to append: upload or delete.",
 )
 @click.option(
     "--source",
     type=str,
     multiple=True,
-    help=(
-        """Only accepted if `--operation` is set. For draft deliveries with a single operation.
-        Relative or absolute path to the file.
-        If `anchor` is set, anything before it will be removed.
-        Please consider that upon uploading, a prefix consisting of `product_id/dataset_id` is prepended to the final S3 Path."""
-    ),
+    help=("Only with `--operation`. Local file path (upload) or path inside the dataset (delete). Can be repeated."),
 )
 @anchor_option
 @shared_options
+@click.option("--dry-run", is_flag=True, help="Validate only. Nothing is uploaded and the draft is not changed.")
 @upload_shared_options
 @pushing_entity_id_option
 @staging_option
@@ -415,7 +409,10 @@ def extend_draft(
     disable_progress_bar: bool,
     staging: bool,
 ) -> None:
-    """Append the operations of a file to an existing draft delivery."""
+    """Upload the operations and append them to the draft. Nothing is published.
+
+    Give the operations either with `--file`, or with `--operation` and `--source`.
+    """
     _validate_file_or_operation(file, operation, source, anchor)
     operations = _get_operations(file, operation, source, anchor)
 
@@ -444,8 +441,8 @@ def extend_draft(
 
 
 @draft_group.command("publish")
-@click.option("--delivery-id", type=str, required=True, help="ID of the draft delivery to publish.")
-@click.option("--dry-run", is_flag=True, help="Validate without publishing.")
+@click.option("--delivery-id", type=str, required=True, help="ID of the draft, from `draft create`.")
+@click.option("--dry-run", is_flag=True, help="Validate only. The draft is not published.")
 @pushing_entity_id_option
 @staging_option
 @log_level_option
@@ -456,7 +453,7 @@ def publish_draft(
     dry_run: bool = False,
     staging: bool = False,
 ) -> None:
-    """Publish a draft delivery as it is saved."""
+    """Publish the draft as it is saved."""
     ctx = build_context(staging, pushing_entity_id)
     delivery = _publish_draft(
         delivery_id=delivery_id,
@@ -471,14 +468,11 @@ def publish_draft(
     "--source",
     type=str,
     multiple=True,
-    help=(
-        """Relative or absolute path to the file.
-        If `anchor` is set, anything before it will be removed.
-        Please consider that upon uploading, a prefix consisting of `product_id/dataset_id` is prepended to the final S3 Path."""
-    ),
+    help="Relative or absolute path of a local file. Can be repeated.",
 )
 @anchor_option
 @base_options
+@dry_run_option
 @upload_shared_options
 @pushing_entity_id_option
 @staging_option
@@ -501,7 +495,7 @@ def upload(
     output: str = "text",
     disable_progress_bar: bool = False,
 ) -> None:
-    """Upload local SOURCE(S) of the given dataset to MDS."""
+    """Upload local files to a dataset and publish them as a delivery."""
     if not source:
         logger.error("No files added to upload.")
         raise ValueError("No files added to upload.")
@@ -535,9 +529,13 @@ def upload(
     "--source",
     type=str,
     multiple=True,
-    help="S3 Path to the file. `product_id/dataset_id` are prepended by default.",
+    help=(
+        "Path of the file inside the dataset, without `product_id/dataset_id`, "
+        "for example `subfolder/file.nc`. Can be repeated."
+    ),
 )
 @base_options
+@dry_run_option
 @pushing_entity_id_option
 @staging_option
 @log_level_option
@@ -553,7 +551,7 @@ def delete(
     show_less: bool = False,
     output: str = "text",
 ) -> None:
-    """Delete remote SOURCE(S) from the given dataset from MDS."""
+    """Delete files from a dataset and publish the deletion as a delivery."""
     if not source:
         logger.error("No files added to delete.")
         raise ValueError("No files added to delete.")
@@ -589,16 +587,16 @@ def saving_delivery_file(delivery: Delivery) -> None:
 
 
 @cli.command()
-@click.option("-d", "--delivery-id", help="ID of the delivery to check status for.")
+@click.option("-d", "--delivery-id", help="ID of the delivery.")
 @click.option(
     "--delivery-json",
     type=click.Path(exists=True, dir_okay=False, path_type=Path),
-    help="Path to an existing delivery json file",
+    help="Path to a delivery JSON file saved with `--save-delivery-json`.",
 )
 @click.option(
     "--show-all",
     is_flag=True,
-    help="Show all operations and file statuses. By default, only summary is shown.",
+    help="Show all operations and file statuses. By default, only the summary is shown.",
 )
 @click.option(
     "--show-less",
@@ -625,11 +623,12 @@ def status(
     show_less: bool = False,
     output: str = "text",
 ) -> None:
-    """Get the status of a delivery (upload and/or delete). Specify either
-    delivery_id or a path to a delivery json file.
+    """Get a delivery, with its status and operations.
+
+    Specify either `--delivery-id` or `--delivery-json`.
     """
     if not delivery_id and not delivery_json:
-        raise click.UsageError(message=("Specify either delivery_id or a path to a delivery json file."))
+        raise click.UsageError(message="Specify either --delivery-id or --delivery-json.")
     ctx = build_context(staging, pushing_entity_id)
     if delivery_json:
         try:
@@ -660,16 +659,15 @@ def status(
     "--timeframe",
     type=click.Choice(["s", "m", "h", "d", "w", "mo", "y", "all"]),
     default="mo",
-    help="The timeframe to filter deliveries by. Defaults to 'mo' (last month).",
+    show_default=True,
+    help="How far back to look: s (second), m (minute), h (hour), d (day), w (week), "
+    "mo (30 days), y (365 days) or all (no limit).",
 )
 @staging_option
 @log_level_option
 @log_exception_and_exit
 def list_deliveries(timeframe: TimeframeLiteral, pushing_entity_id: str | None = None, staging: bool = False) -> None:
-    """
-    List all deliveries for the pushing entity tied to the current credentials.
-    The result is sorted by delivery_id in descending order (most recent first).
-    """
+    """List the deliveries of your pushing entity created within a timeframe, oldest first."""
     deliveries = get_deliveries(
         ctx=build_context(staging, pushing_entity_id),
         timeframe=timeframe,

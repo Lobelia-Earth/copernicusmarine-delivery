@@ -61,7 +61,7 @@ These errors are raised before anything is uploaded.
 - **Invalid delivery size**
 
   ```text
-  Invalid delivery size error: Invalid delivery limit exceeded: Maximum number of files exceeded. Reason: The number of files in delivery (200) exceeded the limit (150)
+  Invalid delivery size error: Invalid delivery limit exceeded: Maximum number of files exceeded. Reason: The number of files in delivery (10500) exceeded the limit (10.000)
   ```
 
   The delivery is over one of the [delivery limits](best-practices.md#delivery-limits). Nothing is uploaded. The reason can be:
