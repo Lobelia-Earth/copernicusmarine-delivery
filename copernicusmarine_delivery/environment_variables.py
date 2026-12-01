@@ -54,5 +54,5 @@ def get_copernicusmarine_credentials() -> tuple[str, str]:
 
     raise ValueError(
         "Credentials not set! Either set them by environment (COPERNICUSMARINE_SERVICE_USERNAME, COPERNICUSMARINE_SERVICE_PASSWORD), "
-        f"or the copernicusmarine credentials file ({copernicus_marine_configuration_file})"
+        f"or use the copernicusmarine toolbox `login` command. Refer to the Credentials section in the documentation."
     )
