@@ -1,10 +1,10 @@
-# Contributing to Marine Producer Toolbox
+# Contributing to Copernicus Marine Delivery
 
 ## Release
 
 Releases are made by triggering the workflow from a `release/*` branch. The idea is to create this release branch if you do a new major or minor release. In the case where you are making a patch release, you can update the existing release branch (cherry-picking or merging changes).
 
-To create a new release of the Marine Producer Toolbox, follow these steps:
+To create a new release of the Copernicus Marine Delivery, follow these steps:
 
 0. Ensure the version in the `pyproject.toml` file is updated to the new release version.
 

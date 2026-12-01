@@ -144,8 +144,7 @@ copernicusmarine-delivery upload --source some/file.nc --dataset-id dataset_id -
 ```
 
 ```{warning}
-The path for the files should be relative. It should point to a local file.
-The folder structure will also be reproduced when published.
+The sources are local files. Their folder structure is reproduced when published, unless you set an `--anchor`. See the concept of [folder structure and path](../concepts.md#folder-structure-and-path).
 ```
 
 ## Delete command
@@ -220,7 +219,7 @@ copernicusmarine-delivery list-deliveries --help
 copernicusmarine-delivery list-deliveries
 ```
 
-By default, only the deliveries created within the last month are returned. Use the `--timeframe` option to change this window. The deliveries are filtered by their creation date, counting back from the current time.
+By default, only the deliveries created within the last 30 days are returned. They are sorted by delivery ID, oldest first. Use the `--timeframe` option to change this window. The deliveries are filtered by their creation date, counting back from the current time.
 
 ```bash
 copernicusmarine-delivery list-deliveries --timeframe w
@@ -235,8 +234,8 @@ The available values are:
 | `h`    | last hour            |
 | `d`    | last day             |
 | `w`    | last week            |
-| `mo`   | last month (default) |
-| `y`    | last year            |
+| `mo`   | last 30 days (default) |
+| `y`    | last 365 days        |
 | `all`  | all deliveries       |
 
 ## Use the CLI in scripts
@@ -330,7 +329,7 @@ Still waiting: 20261109T114613-PRODUCT_ID-1730 pending
 Still waiting: 20261109T114615-PRODUCT_ID-6051 pending
 20261109T114608-PRODUCT_ID-4279 published
 20261109T114611-PRODUCT_ID-4488 published
-Still waiting!: 20261109T114613-PRODUCT_ID-1730 validated
+Still waiting: 20261109T114613-PRODUCT_ID-1730 validated
 20261109T114615-PRODUCT_ID-6051 published
 20261109T114613-PRODUCT_ID-1730 published
 ```

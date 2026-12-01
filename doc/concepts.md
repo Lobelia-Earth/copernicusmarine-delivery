@@ -82,7 +82,7 @@ Right now, `copernicusmarine-delivery` accepts the following:
 - For the **upload**, you can specify an `anchor` (which can differ per operation) together with the list of file paths. The `anchor` is optional. The file path can then be:
   - a **relative local path** without `anchor`, in which case **the file will be published with the same folder structure.** For example, if the source is `my/local/folder/filename.nc`, then in MDS the file will be published with the key: `productID/datasetID/my/local/folder/filename.nc`.
   - a **relative local path** with `anchor`, in which case **the file will be published with the same folder structure AFTER the anchor**. For example, if the source is `my/local/folder/filename.nc` and the anchor is `local`, then in MDS the file will be published with the key: `productID/datasetID/folder/filename.nc`.
-  - an **absolute path** without `anchor`. The system will turn the absolute path into a relative one, local to where it is being executed, and remove any `../`. This is not recommended.
+  - an **absolute path** without `anchor`. This is rejected: an absolute path needs an `anchor`.
   - an **absolute path** with `anchor`. This behaves the same as a relative local path with an anchor, and **the file will be published with the same folder structure AFTER the anchor**.
 
 It is **highly recommended** to use either relative local paths that match the folder structure (suffix) in S3 MDS, or an `anchor`, to prevent leaking the local folder structure to S3.
@@ -98,7 +98,7 @@ We want to add a way to pass a local path and an S3 MDS structure at some point.
 If you have any suggestions about this, don't hesitate to share.
 ```
 
-### Using The Anchor
+### Using the anchor
 
 The local path of a file is not always the path you want in the MDS. The `anchor` tells the tool **which folder of the local path is the "root" of your dataset**. Everything up to and including the anchor is dropped; everything after it is kept as the S3 MDS suffix.
 

@@ -141,7 +141,7 @@ from copernicusmarine_delivery import list_deliveries
 deliveries = list_deliveries()
 ```
 
-It lists all your deliveries, sorted by delivery ID in descending order (most recent first). For example, if you want all the delivery IDs for a given dataset, simply do:
+It lists your deliveries, sorted by delivery ID, oldest first. For example, if you want all the delivery IDs for a given dataset, simply do:
 
 ```python
 from copernicusmarine_delivery import list_deliveries
@@ -150,7 +150,7 @@ deliveries = list_deliveries()
 dataset_deliveries = [d.delivery_id for d in deliveries if d.dataset_id == dataset_id]
 ```
 
-By default, only the deliveries created within the last month are returned. Use the `timeframe` argument to change this window, counting back from the current time:
+By default, only the deliveries created within the last 30 days are returned. Use the `timeframe` argument to change this window, counting back from the current time:
 
 ```python
 from copernicusmarine_delivery import list_deliveries
@@ -162,4 +162,4 @@ deliveries = list_deliveries(timeframe="w")
 deliveries = list_deliveries(timeframe="all")
 ```
 
-The available values are `"s"` (second), `"m"` (minute), `"h"` (hour), `"d"` (day), `"w"` (week), `"mo"` (month, the default), `"y"` (year) and `"all"`.
+The available values are `"s"` (second), `"m"` (minute), `"h"` (hour), `"d"` (day), `"w"` (week), `"mo"` (30 days, the default), `"y"` (365 days) and `"all"`.

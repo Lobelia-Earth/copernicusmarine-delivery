@@ -209,13 +209,12 @@ def test_upload_one_file_cannot_be_uploaded_with_raise(monkeypatch, glo_mercator
             raise Exception("Simulated upload failure for file1.txt")
         return {"e_tag": "mock-etag", "VersionId": "mock-version-id"}
 
-    upload = Upload(files=MOCK_FILES)
+    upload = Upload(files=MOCK_FILES, anchor="dataset1")
     monkeypatch.setattr(S3Client, "_put_with_os_error_retry", mock__put_with_os_error_retry)
     with pytest.raises(Exception) as exc_info:
         upload.submit(
             dataset_id=DATASET_ID,
             product_id=PRODUCT_ID,
-            anchor="dataset1",
             raise_on_upload_error=True,
             max_concurrent_uploads=MAX_CONCURRENT_UPLOADS,
             chunk_size_mb=DEFAULT_CHUNK_SIZE_MB,
