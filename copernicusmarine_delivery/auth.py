@@ -10,7 +10,7 @@ from copernicusmarine_delivery.core_functions.domain import (
 from copernicusmarine_delivery.environment_variables import (
     get_copernicusmarine_credentials,
 )
-from copernicusmarine_delivery.http_client import get_auth_http_client
+from copernicusmarine_delivery.http_client import AuthHttpClient
 from copernicusmarine_delivery.logger import logger
 from delivery_common.domain import InvalidDeliveryIdsError
 
@@ -53,34 +53,34 @@ def fetch_keycloak_token(ctx: ServiceContext) -> str:
     if _token_cache.get("access_token") and now < _token_cache["access_expires_at"] - 30:
         logger.debug("Keycloak Token -> Reusing from cache")
         return _token_cache["access_token"]
-    http_client = get_auth_http_client()
-    discovery_response = http_client.get(
-        OIDC_DISCOVERY_URL.format(oidc_provider_url=config.oidc_config.oidc_provider_url)
-    )
-    discovery_response.raise_for_status()
+    with AuthHttpClient() as http_client:
+        discovery_response = http_client.get(
+            OIDC_DISCOVERY_URL.format(oidc_provider_url=config.oidc_config.oidc_provider_url)
+        )
+        discovery_response.raise_for_status()
 
-    token_endpoint = discovery_response.json()["token_endpoint"]
+        token_endpoint = discovery_response.json()["token_endpoint"]
 
-    if _token_cache.get("refresh_token") and now < _token_cache["refresh_expires_at"] - 30:
-        logger.debug("Keycloak Token -> Fetching from refresh token")
-        data = {
-            "grant_type": "refresh_token",
-            "client_id": config.oidc_config.oidc_client_id,
-            "refresh_token": _token_cache["refresh_token"],
-        }
-    else:
-        logger.debug("Keycloak Token -> Fetching new access token")
-        username, password = get_copernicusmarine_credentials()
-        data = {
-            "grant_type": config.oidc_config.grant_type,
-            "client_id": config.oidc_config.oidc_client_id,
-            "username": username,
-            "password": password,
-            "scope": config.oidc_config.scope,
-        }
-    token_response = http_client.post(token_endpoint, data=data)
-    if token_response.status_code >= 400:
-        raise AuthenticationError(_keycloak_error_message(token_response))
+        if _token_cache.get("refresh_token") and now < _token_cache["refresh_expires_at"] - 30:
+            logger.debug("Keycloak Token -> Fetching from refresh token")
+            data = {
+                "grant_type": "refresh_token",
+                "client_id": config.oidc_config.oidc_client_id,
+                "refresh_token": _token_cache["refresh_token"],
+            }
+        else:
+            logger.debug("Keycloak Token -> Fetching new access token")
+            username, password = get_copernicusmarine_credentials()
+            data = {
+                "grant_type": config.oidc_config.grant_type,
+                "client_id": config.oidc_config.oidc_client_id,
+                "username": username,
+                "password": password,
+                "scope": config.oidc_config.scope,
+            }
+        token_response = http_client.post(token_endpoint, data=data)
+        if token_response.status_code >= 400:
+            raise AuthenticationError(_keycloak_error_message(token_response))
     token_response_json = token_response.json()
     _token_cache.update(
         access_token=token_response_json["access_token"],
@@ -92,7 +92,7 @@ def fetch_keycloak_token(ctx: ServiceContext) -> str:
 
 
 def get_config(ingestion_service_url: str) -> GetConfigResponse:
-    with get_auth_http_client() as http_client:
+    with AuthHttpClient() as http_client:
         config_response = http_client.get(f"{ingestion_service_url}/.well-known/config")
         config_response.raise_for_status()
     return GetConfigResponse.model_validate_json(config_response.content)
@@ -102,7 +102,7 @@ def get_pushing_entity_config(ctx: ServiceContext, product_id: str, dataset_id: 
     params = {"product_id": product_id, "dataset_id": dataset_id}
     if ctx.on_behalf_of:
         params["on_behalf_of"] = ctx.on_behalf_of
-    with get_auth_http_client() as http_client:
+    with AuthHttpClient() as http_client:
         pushing_entity_config_response = http_client.get(
             f"{ctx.ingestion_service_url}/.well-known/pushing-entity-config",
             params=params,

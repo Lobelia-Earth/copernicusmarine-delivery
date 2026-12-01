@@ -20,20 +20,27 @@ if ALLOW_HTTP:
     http_client.mount("http://", _adapter)
 
 
-def get_auth_http_client() -> requests.Session:
-    """Get a requests.Session that retries more errors."""
-    # Retry all with two retries
-    # intent0, 0s, intent1, 1s, intent2
-    auth_retry_strategy = Retry(
-        total=2,
-        connect=3,
-        backoff_factor=0.5,
-        status_forcelist=None,
-        allowed_methods=None,
-    )
-    auth_adapter = HTTPAdapter(max_retries=auth_retry_strategy)
-    auth_http_client = requests.Session()
-    auth_http_client.mount("https://", auth_adapter)
-    if ALLOW_HTTP:
-        auth_http_client.mount("http://", auth_adapter)
-    return auth_http_client
+class AuthHttpClient:
+    def __init__(self):
+        """Get a requests.Session that retries more errors."""
+        # Retry all with two retries
+        # intent0, 0s, intent1, 1s, intent2
+        auth_retry_strategy = Retry(
+            total=2,
+            connect=3,
+            backoff_factor=0.5,
+            status_forcelist=None,
+            allowed_methods=None,
+        )
+        auth_adapter = HTTPAdapter(max_retries=auth_retry_strategy)
+        auth_http_client = requests.Session()
+        auth_http_client.mount("https://", auth_adapter)
+        if ALLOW_HTTP:
+            auth_http_client.mount("http://", auth_adapter)
+        self.session = auth_http_client
+
+    def __enter__(self):
+        return self.session
+
+    def __exit__(self, exc_type, exc_value, traceback):
+        self.session.close()
