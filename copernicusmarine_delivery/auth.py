@@ -90,17 +90,15 @@ def fetch_keycloak_token(ctx: ServiceContext) -> str:
 
 
 def get_config(ingestion_service_url: str) -> GetConfigResponse:
-    config_response = http_client.get(f"{ingestion_service_url}/.well-known/config")
+    config_response = http_client.get(f"{ingestion_service_url}/v1/.well-known/config")
     config_response.raise_for_status()
     return GetConfigResponse.model_validate_json(config_response.content)
 
 
 def get_pushing_entity_config(ctx: ServiceContext, product_id: str, dataset_id: str) -> GetPushingEntityConfigResponse:
     params = {"product_id": product_id, "dataset_id": dataset_id}
-    if ctx.on_behalf_of:
-        params["on_behalf_of"] = ctx.on_behalf_of
     pushing_entity_config_response = http_client.get(
-        f"{ctx.ingestion_service_url}/.well-known/pushing-entity-config",
+        f"{ctx.ingestion_service_url}/v1/.well-known/pushing-entity-config",
         params=params,
         headers={"Authorization": f"Bearer {fetch_keycloak_token(ctx)}"},
     )

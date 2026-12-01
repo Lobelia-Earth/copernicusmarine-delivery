@@ -301,6 +301,7 @@ def delivery(
     disable_progress_bar: bool = False,
 ) -> None:
     """Perform a delivery with multiple operations [upload, delete]."""
+
     with open(file) as f:
         delivery_file = DeliveryFile.model_validate(yaml.safe_load(f))
 

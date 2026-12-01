@@ -198,7 +198,7 @@ def ingestion_service(s3_client, mock_keycloak, monkeypatch):
 
         path = request.url.path
 
-        if path == "/delivery" and request.method == "PUT":
+        if path == "/v1/delivery" and request.method == "PUT":
             if invalid_token_response := validate_test_token_header(request):
                 return invalid_token_response
             body = json.loads(request.content)
@@ -207,13 +207,13 @@ def ingestion_service(s3_client, mock_keycloak, monkeypatch):
             drafts[body["delivery_id"]] = body
             return httpx.Response(201, json=body)
 
-        if path == "/delivery" and request.method == "GET" and request.url.params.get("is_draft") == "true":
+        if path == "/v1/delivery" and request.method == "GET" and request.url.params.get("is_draft") == "true":
             if invalid_token_response := validate_test_token_header(request):
                 return invalid_token_response
             draft = drafts.get(request.url.params["delivery_id"])
             return httpx.Response(200, json={"deliveries": [draft] if draft else []})
 
-        if path == "/delivery" and request.method == "POST":
+        if path == "/v1/delivery" and request.method == "POST":
             if invalid_token_response := validate_test_token_header(request):
                 return invalid_token_response
             body = json.loads(request.content)
@@ -240,7 +240,7 @@ def ingestion_service(s3_client, mock_keycloak, monkeypatch):
             )
             return httpx.Response(201, json=body)
 
-        if path == "/delivery" and request.method == "GET":
+        if path == "/v1/delivery" and request.method == "GET":
             if invalid_token_response := validate_test_token_header(request):
                 return invalid_token_response
             pushing_entity_id = _TOKEN_PUSHING_ENTITY_ID
@@ -255,7 +255,7 @@ def ingestion_service(s3_client, mock_keycloak, monkeypatch):
                 deliveries.append(json.loads(data["Body"].read()))
             return httpx.Response(200, json={"deliveries": deliveries})
 
-        if path.startswith("/.well-known/config") and request.method == "GET":
+        if path.startswith("/v1/.well-known/config") and request.method == "GET":
             return httpx.Response(
                 200,
                 json={
@@ -273,7 +273,7 @@ def ingestion_service(s3_client, mock_keycloak, monkeypatch):
                 },
             )
 
-        if path == "/.well-known/pushing-entity-config" and request.method == "GET":
+        if path == "/v1/.well-known/pushing-entity-config" and request.method == "GET":
             if invalid_token_response := validate_test_token_header(request):
                 return invalid_token_response
             params = request.url.params
@@ -282,8 +282,6 @@ def ingestion_service(s3_client, mock_keycloak, monkeypatch):
             pushing_entity = next(
                 pe for pe in _PUSHING_ENTITIES_DICT["pushing-entities"] if pe["name"] == _TOKEN_PUSHING_ENTITY_ID
             )
-            if params.get("on_behalf_of", pushing_entity["name"]) != pushing_entity["name"]:
-                return httpx.Response(400, json={"detail": "on_behalf_of does not match the pushing entity."})
             return httpx.Response(
                 200,
                 json={
@@ -292,7 +290,7 @@ def ingestion_service(s3_client, mock_keycloak, monkeypatch):
                 },
             )
 
-        if path == "/credentials" and request.method == "GET":
+        if path == "/v1/credentials" and request.method == "GET":
             if invalid_token_response := validate_test_token_header(request):
                 return invalid_token_response
             if "pushing_entity_id" not in request.url.params:

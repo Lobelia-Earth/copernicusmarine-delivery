@@ -70,7 +70,7 @@ Then, run a requests and check that the result is as expected:
 ```python
 import requests
 
-response = requests.get("https://opdv-api.marine.copernicus.eu/.well-known/config")
+response = requests.get("https://opdv-api.marine.copernicus.eu/v1/.well-known/config")
 response.raise_for_status()
 
 print(response.json())
@@ -104,7 +104,7 @@ If successful, you should see something along these lines:
 Alternatively, if you do not wish to use Python, you can try the following in a terminal:
 
 ```bash
- curl -X GET https://opdv-api.marine.copernicus.eu/.well-known/config
+ curl -X GET https://opdv-api.marine.copernicus.eu/v1/.well-known/config
 ```
 
 and

@@ -115,7 +115,7 @@ def _make_credentials_handler(mock_keycloak, ministack_endpoint: str, expiry_sec
         if keycloak_response is not None:
             return keycloak_response
 
-        if request.url.path == "/.well-known/config" and request.method == "GET":
+        if request.url.path == "/v1/.well-known/config" and request.method == "GET":
             return httpx.Response(
                 200,
                 json={
@@ -133,7 +133,7 @@ def _make_credentials_handler(mock_keycloak, ministack_endpoint: str, expiry_sec
                 },
             )
 
-        if request.url.path == "/credentials" and request.method == "GET":
+        if request.url.path == "/v1/credentials" and request.method == "GET":
             call_counter[0] += 1
             return httpx.Response(
                 200,

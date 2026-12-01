@@ -354,6 +354,7 @@ def delivery(
     dry_run: bool,
     disable_progress_bar: bool,
 ) -> tuple[ResponseDelivery, Delivery]:
+
     pushing_entity_config = get_pushing_entity_config(ctx, product_id, dataset_id)
     pushing_entity_id = pushing_entity_config.pushing_entity.name
 
