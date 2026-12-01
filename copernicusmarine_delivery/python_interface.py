@@ -38,15 +38,28 @@ def _context(staging: bool, kwargs: dict) -> ServiceContext:
 
 
 class Upload(_Upload):
-    """
-    Upload ``files`` to the given dataset and product.
+    """Upload local files to a dataset.
 
-    :param files: Relative or absolute path to local files. See `Files paths and anchors` in the documentation.
-    :param max_concurrent_uploads: The maximum number of parallel threads that will be used to upload files defined in the `files` attribute. Defaults to 5.
-    :param chunk_size_mb: The chunk size (in MB) in which the files will be split into for multipart uploads. Defaults to 16 MB.
-    :param chunk_concurrency: The number of chunks per file that will be uploaded in parallel in multipart uploads. Defaults to 6.
-    :param dry_run: Validate the upload without performing any actual operation in S3.
+    Build it, optionally `add` more files, then call `submit`.
+    It can also be part of a `Delivery`.
+
+    Args:
+        files: Relative or absolute paths of local files.
+            See :ref:`File paths and anchors <file-paths-and-anchors>`.
+        anchor: Anchor used to turn the local paths into paths inside the dataset.
+            See :ref:`File paths and anchors <file-paths-and-anchors>`.
+
+    Example:
+        >>> Upload(files=["data/file.nc"]).submit("product-id", "dataset-id")
     """
+
+    def add(self, file: str) -> None:
+        """Add a local file to upload.
+
+        Args:
+            file: Relative or absolute path of a local file.
+        """
+        super().add(file)
 
     def submit(
         self,
@@ -62,19 +75,32 @@ class Upload(_Upload):
         staging: bool = False,
         **kwargs,
     ) -> ResponseUpload:
-        """
-        Perform the upload.
+        """Upload the files and publish them as a delivery.
 
-        :param product_id: The ID of the product.
-        :param dataset_id: The ID of the dataset.
-        :param anchor: Optional anchor to convert the local file path to an S3 suffix. See `File paths and anchors` in the documentation.
-        :param raise_on_upload_error: If True, raise an exception and stop the upload if any file fails to upload. By default, the upload will continue and skip any files that fail to upload.
-        :param max_concurrent_uploads: The maximum number of parallel threads that will be used to upload files defined in the `operations` attribute. Defaults to 5.
-        :param chunk_size_mb: The chunk size (in MB) in which the files will be split into for multipart uploads. Defaults to 16 MB.
-        :param chunk_concurrency: The number of chunks per file that will be uploaded in parallel in multipart uploads. Defaults to 6.
-        :param staging: Use the staging environment instead of production.
+        Args:
+            product_id: ID of the product.
+            dataset_id: ID of the dataset.
+            anchor: Anchor used to turn the local paths into paths inside the dataset.
+                See :ref:`File paths and anchors <file-paths-and-anchors>`.
+            raise_on_upload_error: If True, stop and raise as soon as a file fails to upload.
+                By default, failed files are skipped and reported in the result.
+            max_concurrent_uploads: Number of files uploaded in parallel. Defaults to 5.
+            chunk_size_mb: Size in MB of the chunks of multipart uploads. Defaults to 16.
+            chunk_concurrency: Number of chunks per file uploaded in parallel. Defaults to 6.
+            dry_run: Validate only. Nothing is uploaded, deleted or published.
+                See :ref:`Dry run <python-dry-run>`.
+            disable_progress_bar: Hide the upload progress bar.
+            staging: Use the staging environment instead of production.
+            **kwargs: Internal, for operators only.
 
-        :return: :py:obj:`~copernicusmarine_delivery.ResponseUpload` object containing the result of the upload.
+        Returns:
+            The result of the upload, as a `ResponseUpload`. Print it for a summary.
+
+        Raises:
+            ValueError: No files to upload.
+            InvalidFilesError: Some files are invalid. Nothing is uploaded.
+            InvalidDeliverySizeError: The upload exceeds the delivery limits.
+            NoSuccessfulUploadsError: Every file failed to upload.
         """
 
         if not self.files:
@@ -96,12 +122,27 @@ class Upload(_Upload):
 
 
 class Delete(_Delete):
-    """
-    Delete ``files`` from the given dataset and product.
+    """Delete files from a dataset.
 
-    :param files: Files' Key suffix in S3 without `product_id/dataset_id` in the folder structure. See `File paths and anchors` in the documentation for more details.
-    :param dry_run: Validate the delete without performing any actual operation in S3.
+    Build it, optionally `add` more files, then call `submit`.
+    It can also be part of a `Delivery`.
+
+    Args:
+        files: Paths of the files inside the dataset, without ``product_id/dataset_id``,
+            for example ``subfolder/file.nc``.
+            See :ref:`File paths and anchors <file-paths-and-anchors>`.
+
+    Example:
+        >>> Delete(files=["subfolder/file.nc"]).submit("product-id", "dataset-id")
     """
+
+    def add(self, file: str) -> None:
+        """Add a file to delete.
+
+        Args:
+            file: Path of the file inside the dataset, for example ``subfolder/file.nc``.
+        """
+        super().add(file)
 
     def submit(
         self,
@@ -111,16 +152,23 @@ class Delete(_Delete):
         staging: bool = False,
         **kwargs,
     ) -> ResponseDelete:
+        """Delete the files and publish the deletion as a delivery.
+
+        Args:
+            product_id: ID of the product.
+            dataset_id: ID of the dataset.
+            dry_run: Validate only. Nothing is uploaded, deleted or published.
+                See :ref:`Dry run <python-dry-run>`.
+            staging: Use the staging environment instead of production.
+            **kwargs: Internal, for operators only.
+
+        Returns:
+            The result of the delete, as a `ResponseDelete`. Print it for a summary.
+
+        Raises:
+            ValueError: No files to delete.
+            InvalidFilesError: Some file paths are invalid. Nothing is deleted.
         """
-        Perform the delete.
-
-        :param product_id: The ID of the product.
-        :param dataset_id: The ID of the dataset.
-        :param staging: Use the staging environment instead of production.
-
-        :return: :py:obj:`~copernicusmarine_delivery.ResponseDelete` object containing the result of the delete.
-
-        """  # noqa
         if not self.files:
             raise ValueError("No files added to delete.")
         response, _ = _delete(
@@ -134,27 +182,28 @@ class Delete(_Delete):
 
 
 class Delivery(BaseModel):
+    """A set of `Upload` and `Delete` operations published together as one delivery to a dataset.
+
+    The operations are performed in order. Build it, optionally `add` more operations,
+    then call `submit`. To deliver in steps instead, use the `draft` module
+    (see :doc:`Draft deliveries </draft-deliveries>`).
+
+    Args:
+        operations: `Upload` and `Delete` operations, performed in the order given.
+
+    Example:
+        >>> Delivery(operations=[Delete(files=["old.nc"]), Upload(files=["new.nc"])]).submit(
+        ...     "product-id", "dataset-id"
+        ... )
     """
-    Creates a delivery. A delivery is a set of operations (upload or delete) to be performed on a dataset.
-
-    Each operation will be performed sequentially in the order they are given.
-    Each operation can have multiple sources (files) to be processed.
-
-    To deliver in steps instead, see the :py:mod:`~copernicusmarine_delivery.draft` module.
-
-    :param operations: A list of operations to be performed. Each operation is a tuple with the operation name as the first element and a list of sources as the second element. Available operations are 'upload' and 'delete'.
-    :param max_concurrent_uploads: The maximum number of parallel threads that will be used to upload files defined in the `operations` attribute. Defaults to 5.
-    :param chunk_size_mb: The chunk size (in MB) in which the files will be split into for multipart uploads. Defaults to 16 MB.
-    :param chunk_concurrency: The number of chunks per file that will be uploaded in parallel in multipart uploads. Defaults to 6.
-    :param dry_run: Validate the delivery without performing any actual operation in S3.
-    """  # noqa
 
     operations: list[Upload | Delete] = Field(default_factory=list)
 
     def add(self, operation: Upload | Delete) -> None:
-        """Add an operation to the delivery. Operations are performed in the order they are added.
+        """Add an operation at the end of the delivery.
 
-        :param operation: An :class:`Upload` or :class:`Delete` operation.
+        Args:
+            operation: An `Upload` or a `Delete`.
         """
         self.operations.append(operation)
 
@@ -171,20 +220,31 @@ class Delivery(BaseModel):
         staging: bool = False,
         **kwargs,
     ) -> ResponseDelivery:
+        """Run the operations in order and publish them as one delivery.
+
+        Args:
+            product_id: ID of the product.
+            dataset_id: ID of the dataset.
+            raise_on_upload_error: If True, stop and raise as soon as a file fails to upload.
+                By default, failed files are skipped and reported in the result.
+            max_concurrent_uploads: Number of files uploaded in parallel. Defaults to 5.
+            chunk_size_mb: Size in MB of the chunks of multipart uploads. Defaults to 16.
+            chunk_concurrency: Number of chunks per file uploaded in parallel. Defaults to 6.
+            dry_run: Validate only. Nothing is uploaded, deleted or published.
+                See :ref:`Dry run <python-dry-run>`.
+            disable_progress_bar: Hide the upload progress bar.
+            staging: Use the staging environment instead of production.
+            **kwargs: Internal, for operators only.
+
+        Returns:
+            The result of the delivery, as a `ResponseDelivery`. Print it for a summary.
+
+        Raises:
+            ValueError: No operations in the delivery.
+            InvalidFilesError: Some files are invalid. Nothing is delivered.
+            InvalidDeliverySizeError: The delivery exceeds the delivery limits.
+            NoSuccessfulUploadsError: Every file of an upload failed to upload.
         """
-        Perform the delivery by executing all added operations sequentially.
-
-        :param product_id: The ID of the product.
-        :param dataset_id: The ID of the dataset.
-        :param anchor: Optional anchor to convert the local file path to an S3 suffix. See `File paths and anchors` in the documentation for more details.
-        :param raise_on_upload_error: If True, raise an exception and stop the delivery if any file fails to upload. By default, the delivery will continue and skip any files that fail to upload.
-        :param max_concurrent_uploads: The maximum number of parallel threads that will be used to upload files defined in the `operations` attribute. Defaults to 5.
-        :param chunk_size_mb: The chunk size (in MB) in which the files will be split into for multipart uploads. Defaults to 16 MB.
-        :param chunk_concurrency: The number of chunks per file that will be uploaded in parallel in multipart uploads. Defaults to 6.
-        :param staging: Use the staging environment instead of production.
-
-        :return: :py:obj:`~copernicusmarine_delivery.ResponseDelivery` object containing the result of the delivery.
-        """  # noqa
 
         if not self.operations:
             raise ValueError("No operations added to delivery.")
@@ -204,13 +264,19 @@ class Delivery(BaseModel):
 
 
 def delivery_status(delivery_id: str, staging: bool = False, **kwargs) -> DeliveryModel:
-    """
-    Get the status of a delivery.
+    """Get a delivery, with its status and operations.
 
-    :param delivery_id: The ID of the delivery to check.
-    :param staging: Use the staging environment instead of production.
+    Args:
+        delivery_id: ID of the delivery.
+        staging: Use the staging environment instead of production.
+        **kwargs: Internal, for operators only.
 
-    :return: DeliveryModel object representing the status of the delivery.
+    Returns:
+        The delivery, as a `DeliveryModel`. Its `DeliveryModel.status` is a `DeliveryStatus`.
+        Print it for a summary.
+
+    Raises:
+        ValueError: No delivery with this ID.
     """
     delivery = get_deliveries(
         delivery_id=delivery_id,
@@ -223,12 +289,16 @@ def delivery_status(delivery_id: str, staging: bool = False, **kwargs) -> Delive
 
 
 def list_deliveries(timeframe: TimeframeLiteral = "mo", staging: bool = False, **kwargs) -> list[DeliveryModel]:
-    """
-    List all deliveries for a given pushing entity.
+    """List the deliveries of your pushing entity created within a timeframe.
 
-    :param timeframe: The timeframe to filter deliveries by. Defaults to "mo" (last month).
-    :param staging: Use the staging environment instead of production.
+    Args:
+        timeframe: How far back to look, a `TimeframeLiteral`. Defaults to ``"mo"``.
+            ``"s"`` last second, ``"m"`` last minute, ``"h"`` last hour, ``"d"`` last day,
+            ``"w"`` last week, ``"mo"`` last 30 days, ``"y"`` last 365 days, ``"all"`` no limit.
+        staging: Use the staging environment instead of production.
+        **kwargs: Internal, for operators only.
 
-    :return: A list of DeliveryModel objects sorted by delivery_id in descending order (most recent first).
+    Returns:
+        The deliveries, as `DeliveryModel` objects, oldest first.
     """
     return get_deliveries(ctx=_context(staging, kwargs), timeframe=timeframe)

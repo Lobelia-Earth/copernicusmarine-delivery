@@ -14,6 +14,7 @@ from copernicusmarine_delivery.core_functions.domain import (
     ResponseUpload,
     S3KeySuffix,
 )
+from copernicusmarine_delivery.core_functions.exceptions import DraftDeliveryNotFoundError
 from copernicusmarine_delivery.python_interface import (
     Delete,
     Delivery,
@@ -49,6 +50,7 @@ __all__ = [
     "TimeframeLiteral",
     # Exceptions
     "AuthenticationError",
+    "DraftDeliveryNotFoundError",
     "InvalidDeliveryIdsError",
     "InvalidDeliverySizeError",
     "InvalidFilesError",
