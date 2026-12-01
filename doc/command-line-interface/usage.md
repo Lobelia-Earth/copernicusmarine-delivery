@@ -65,6 +65,10 @@ delivery:
 
 ## Delivery in steps: drafts
 
+```{warning}
+The draft delivery feature is in development and may undergo significant changes. In particular, running the [create](#draft-create), [extend](#draft-extend) and [publish](#draft-publish) commands in parallel on the same draft is not supported and may lead to unexpected results.
+```
+
 `delivery` uploads the files and publishes the delivery in one step. The `draft` command builds a delivery in steps instead. See [draft deliveries](../draft-deliveries.md) for the workflow and examples. The options of the command line are described here.
 
 ```bash

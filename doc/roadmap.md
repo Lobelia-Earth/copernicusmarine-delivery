@@ -6,4 +6,4 @@ Here is a list of features we intend to implement in the near future:
 - Retry/rerun system: if an upload fails, you can rerun the delivery and only the failed operations will be rerun and only the failed uploads will be retried.
 - Work on error consistency and documentation.
 - Further integration with the `copernicusmarine` package.
-- Stable version of the draft functionality.
+- Stable version for the draft functionality.

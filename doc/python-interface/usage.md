@@ -57,6 +57,10 @@ delivery = delivery_status(delivery_id)
 
 ## Draft delivery
 
+```{warning}
+The draft delivery feature is in development and may undergo significant changes. In particular, running the [create](#draft-create), [extend](#draft-extend) and [publish](#draft-publish) commands in parallel on the same draft is not supported and may lead to unexpected results.
+```
+
 With `submit`, the files are uploaded and the delivery is published in one step. To build a delivery in steps, use the `draft` module: `draft.create`, `draft.extend` and `draft.publish`. See [draft deliveries](../draft-deliveries.md) for the workflow and examples.
 
 (python-dry-run)=
