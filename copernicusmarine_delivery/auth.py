@@ -101,7 +101,7 @@ def get_config(ingestion_service_url: str) -> GetConfigResponse:
 def get_pushing_entity_config(ctx: ServiceContext, product_id: str, dataset_id: str) -> GetPushingEntityConfigResponse:
     with AuthHttpClient() as http_client:
         pushing_entity_config_response = http_client.get(
-            f"{ctx.ingestion_service_url}/.well-known/v1/pushing-entity-config",
+            f"{ctx.ingestion_service_url}/v1/.well-known/pushing-entity-config",
             params={"product_id": product_id, "dataset_id": dataset_id},
             headers={"Authorization": f"Bearer {fetch_keycloak_token(ctx)}"},
         )
