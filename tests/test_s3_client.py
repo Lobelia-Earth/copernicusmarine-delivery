@@ -155,9 +155,7 @@ def _build_service_with_mock_transport(
 ) -> S3Client:
     transport = httpx.MockTransport(handler)
     mock_client = httpx.Client(transport=transport)
-    monkeypatch.setattr(
-        "copernicusmarine_delivery.auth.get_auth_http_client", lambda: httpx.Client(transport=transport)
-    )
+    monkeypatch.setattr("copernicusmarine_delivery.auth.AuthHttpClient", lambda: httpx.Client(transport=transport))
     monkeypatch.setattr("copernicusmarine_delivery.s3_client.http_client", mock_client)
     return get_s3_ingestion_client(
         pushing_entity_id="TEST-ENTITY-FR",
@@ -227,9 +225,7 @@ def _build_service_with_refresh_threshold(
     default, so this bypasses it to reach the lower-level pieces."""
     transport = httpx.MockTransport(handler)
     mock_client = httpx.Client(transport=transport)
-    monkeypatch.setattr(
-        "copernicusmarine_delivery.auth.get_auth_http_client", lambda: httpx.Client(transport=transport)
-    )
+    monkeypatch.setattr("copernicusmarine_delivery.auth.AuthHttpClient", lambda: httpx.Client(transport=transport))
     monkeypatch.setattr("copernicusmarine_delivery.s3_client.http_client", mock_client)
 
     credential_provider = OpdvS3CredentialProvider(
