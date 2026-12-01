@@ -10,7 +10,7 @@ from copernicusmarine_delivery.core_functions.domain import (
 from copernicusmarine_delivery.environment_variables import (
     get_copernicusmarine_credentials,
 )
-from copernicusmarine_delivery.http_client import http_client
+from copernicusmarine_delivery.http_client import get_auth_http_client
 from copernicusmarine_delivery.logger import logger
 from delivery_common.domain import InvalidDeliveryIdsError
 
@@ -53,7 +53,7 @@ def fetch_keycloak_token(ctx: ServiceContext) -> str:
     if _token_cache.get("access_token") and now < _token_cache["access_expires_at"] - 30:
         logger.debug("Keycloak Token -> Reusing from cache")
         return _token_cache["access_token"]
-
+    http_client = get_auth_http_client()
     discovery_response = http_client.get(
         OIDC_DISCOVERY_URL.format(oidc_provider_url=config.oidc_config.oidc_provider_url)
     )
@@ -92,8 +92,9 @@ def fetch_keycloak_token(ctx: ServiceContext) -> str:
 
 
 def get_config(ingestion_service_url: str) -> GetConfigResponse:
-    config_response = http_client.get(f"{ingestion_service_url}/.well-known/config")
-    config_response.raise_for_status()
+    with get_auth_http_client() as http_client:
+        config_response = http_client.get(f"{ingestion_service_url}/.well-known/config")
+        config_response.raise_for_status()
     return GetConfigResponse.model_validate_json(config_response.content)
 
 
@@ -101,17 +102,18 @@ def get_pushing_entity_config(ctx: ServiceContext, product_id: str, dataset_id: 
     params = {"product_id": product_id, "dataset_id": dataset_id}
     if ctx.on_behalf_of:
         params["on_behalf_of"] = ctx.on_behalf_of
-    pushing_entity_config_response = http_client.get(
-        f"{ctx.ingestion_service_url}/.well-known/pushing-entity-config",
-        params=params,
-        headers={"Authorization": f"Bearer {fetch_keycloak_token(ctx)}"},
-    )
-    if pushing_entity_config_response.status_code == 404:
-        try:
-            detail = pushing_entity_config_response.json()["detail"]
-        except (ValueError, KeyError):
-            pushing_entity_config_response.raise_for_status()
-        else:
-            raise InvalidDeliveryIdsError(detail)
-    pushing_entity_config_response.raise_for_status()
+    with get_auth_http_client() as http_client:
+        pushing_entity_config_response = http_client.get(
+            f"{ctx.ingestion_service_url}/.well-known/pushing-entity-config",
+            params=params,
+            headers={"Authorization": f"Bearer {fetch_keycloak_token(ctx)}"},
+        )
+        if pushing_entity_config_response.status_code == 404:
+            try:
+                detail = pushing_entity_config_response.json()["detail"]
+            except (ValueError, KeyError):
+                pushing_entity_config_response.raise_for_status()
+            else:
+                raise InvalidDeliveryIdsError(detail)
+        pushing_entity_config_response.raise_for_status()
     return GetPushingEntityConfigResponse.model_validate_json(pushing_entity_config_response.content)
