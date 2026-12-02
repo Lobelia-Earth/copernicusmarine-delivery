@@ -13,8 +13,8 @@ from delivery_common.domain import (
     PushingEntity,
 )
 
-# Represents an S3 Path stripped of `data/delivery_id`
 S3KeySuffix = NewType("S3KeySuffix", str)
+"""Path of a file inside the dataset, for example ``subfolder/file.nc``."""
 
 S3Path = NewType("S3Path", str)
 
@@ -47,7 +47,8 @@ class S3File(BaseModel):
     upload_end_time: str
 
 
-class ErrorFile(ErrorResponseFile): ...
+class ErrorFile(ErrorResponseFile):
+    """A local file that failed to upload, with the reason."""
 
 
 class PutFilesResult(BaseModel):
@@ -63,16 +64,16 @@ class GetSummaryResponse(BaseModel):
 
 
 class BaseResponse(BaseModel):
-    #: Delivery ID.
     delivery_id: str | None = None
-    #: Product ID.
+    """ID of the delivery."""
     product_id: str | None = None
-    #: Dataset ID.
+    """ID of the product."""
     dataset_id: str | None = None
-    #: Pushing entity ID.
+    """ID of the dataset."""
     pushing_entity_id: str | None = None
-    #: Dry run flag, if True, no actual operation was performed in S3.
+    """ID of the pushing entity."""
     dry_run: bool | None = None
+    """True if this was a dry run: nothing was uploaded, deleted or published."""
 
     def _get_summary(self) -> GetSummaryResponse:
         """
@@ -131,12 +132,12 @@ class BaseResponse(BaseModel):
 
 
 class ResponseUpload(BaseResponse):
-    """Metadata returned when using :func:`~copernicusmarine_delivery.upload`"""
+    """Result of `Upload.submit`. Printing it shows a summary."""
 
-    #: Successful uploaded file names
     files_uploaded: list[tuple[Path, S3KeySuffix]] = Field(default_factory=list)
-    #: Potential I/O errors, might be on the user side, not necessarily user fault
+    """Uploaded files, as ``(local path, path inside the dataset)`` pairs."""
     files_failed: list[ErrorFile] = Field(default_factory=list)
+    """Files that failed to upload, with the reason."""
 
     @field_validator("files_uploaded")
     @classmethod
@@ -180,9 +181,10 @@ class ResponseUpload(BaseResponse):
 
 
 class ResponseDelete(BaseResponse):
-    """Metadata returned when using :func:`~copernicusmarine_delivery.delete`"""
+    """Result of `Delete.submit`. Printing it shows a summary."""
 
     files_to_delete: list[DeleteFile] = Field(default_factory=list)
+    """Files submitted for deletion."""
 
     @classmethod
     def create(
@@ -211,12 +213,12 @@ class ResponseDelete(BaseResponse):
 
 
 class ResponseDelivery(BaseResponse):
-    """Metadata returned when using :func:`~copernicusmarine_delivery.delivery`"""
+    """Result of `Delivery.submit` and `draft.extend`. Printing it shows a summary."""
 
-    #: Delivery ID.
     delivery_id: str
-    #: List of responses for each operation in the delivery.
+    """ID of the delivery."""
     operations_responses: list[ResponseUpload | ResponseDelete] = Field(default_factory=list)
+    """One result per operation, in the order of the operations."""
 
     @classmethod
     def create(
@@ -253,8 +255,10 @@ class FileMapping(BaseModel):
     destination: str
 
 
+# `operation` is the discriminator used to parse delivery files. `init=False` keeps it
+# out of the constructor signature shown by type checkers and editors; it is still parsed.
 class Upload(BaseModel):
-    operation: Literal[OperationNames.upload] = OperationNames.upload
+    operation: Literal[OperationNames.upload] = Field(default=OperationNames.upload, init=False)
     anchor: str | None = None
     files: Sequence[str | FileMapping]
 
@@ -275,13 +279,14 @@ class Upload(BaseModel):
 
 
 class Delete(BaseModel):
-    operation: Literal[OperationNames.delete] = OperationNames.delete
+    operation: Literal[OperationNames.delete] = Field(default=OperationNames.delete, init=False)
     files: list[str]
 
     def add(self, file: str) -> None:
         """Add a file to the operation.
 
-        :param file: Path of the file. See `File paths and anchors` in the documentation.
+        Args:
+            file: Path of the file. See :ref:`File paths and anchors <file-paths-and-anchors>`.
         """
         self.files.append(file)
 
@@ -296,9 +301,9 @@ class DeliveryFile(BaseModel):
 
 
 class NoSuccessfulUploadsError(Exception):
-    """
-    Raised when an error occurs during the upload process.
-    Will list the files and their errors that failed to upload.
+    """Raised when every file of an upload failed.
+
+    The failed files and their errors are logged.
     """
 
     def __init__(self, error_files: list[ErrorFile]):
@@ -308,9 +313,7 @@ class NoSuccessfulUploadsError(Exception):
 
 
 class NoIngestionBucketError(Exception):
-    """
-    Raised when the ingestion bucket is not found.
-    """
+    """Raised when no ingestion bucket is configured for your pushing entity. Contact User Support."""
 
     def __init__(self, pushing_entity_id: str):
         super().__init__(
@@ -319,9 +322,9 @@ class NoIngestionBucketError(Exception):
 
 
 class InvalidFilesError(Exception):
-    """
-    Raised when an error occurs during the validation of files.
-    Will list the files and their errors that failed validation.
+    """Raised when some files fail validation before anything is submitted.
+
+    The invalid files and their errors are logged.
     """
 
     def __init__(self, invalid_files: list[InvalidFile]):
@@ -331,9 +334,9 @@ class InvalidFilesError(Exception):
 
 
 class InvalidDeliverySizeError(Exception):
-    """
-    Raised when either the number of files, or a file size or the total delivery size
-    exceed the limits.
+    """Raised when the number of files, a file size or the total delivery size exceeds the limits.
+
+    See :ref:`Delivery limits <delivery-limits>`.
     """
 
     def __init__(self, limit_raised: str, details: str):

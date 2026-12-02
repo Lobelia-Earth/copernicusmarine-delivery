@@ -26,10 +26,21 @@ release = version
 extensions = [
     "myst_parser",
     "sphinx.ext.autodoc",
+    "sphinx.ext.napoleon",
     "sphinx_copybutton",
     "sphinx_click",
     "sphinxcontrib.autodoc_pydantic",
 ]
+
+# Single backticks in docstrings (`Upload`) are Python references, rendered as code
+# and linked when the object is documented. Docstrings use bare names so they also read
+# well on hover in editors; `_resolve_bare_names` below finds them in the package.
+default_role = "py:obj"
+
+# Google-style docstrings (Args/Returns/Raises): readable in editors on hover.
+napoleon_google_docstring = True
+napoleon_numpy_docstring = False
+napoleon_attr_annotations = True
 
 # Show `Path` instead of `pathlib.Path` in types.
 python_use_unqualified_type_names = True
@@ -54,9 +65,14 @@ myst_enable_extensions = [
 
 _limits = get_config(get_ingestion_service_url()).api_limits
 _recommended_delivery_size_gb = _limits.max_delivery_size_gb * 0.95
+_recommended_file_size_gb = _limits.max_file_size_gb * 0.95
+_recommended_files = int(_limits.max_number_of_files_per_delivery * 0.95)
 myst_substitutions = {
     "recommended_delivery_size_gb": f"{_recommended_delivery_size_gb:g}",
     "recommended_delivery_size_bytes": f"{round(_recommended_delivery_size_gb * 1024**3):,}",
+    "recommended_file_size_gb": f"{_recommended_file_size_gb:g}",
+    "recommended_file_size_bytes": f"{round(_recommended_file_size_gb * 1024**3):,}",
+    "recommended_files": f"{_recommended_files:,}".replace(",", "."),
     "max_files": f"{_limits.max_number_of_files_per_delivery:,}".replace(",", "."),
     "max_delivery_size_gb": f"{_limits.max_delivery_size_gb:g}",
     "max_file_size_gb": f"{_limits.max_file_size_gb:g}",
@@ -112,3 +128,45 @@ def _drop_hidden_params(command):
 
 
 _drop_hidden_params(cli)
+
+
+# -- Bare names in docstrings ------------------------------------------------
+# Sphinx looks up `Upload` only in the current module (e.g. `copernicusmarine_delivery.draft`).
+# Also look it up in the package and in the draft module, where the public API is documented.
+_PUBLIC_MODULES = ("copernicusmarine_delivery", "copernicusmarine_delivery.draft")
+
+
+def _resolve_bare_names(app, env, node, contnode):
+    if node.get("refdomain") != "py" or node["reftarget"].startswith("copernicusmarine_delivery"):
+        return None
+    domain = env.get_domain("py")
+    for module in _PUBLIC_MODULES:
+        target = f"{module}.{node['reftarget']}"
+        resolved = domain.resolve_xref(env, node["refdoc"], app.builder, node["reftype"], target, node, contnode)
+        if resolved is not None:
+            return resolved
+    return None
+
+
+# -- DeliveryModel -----------------------------------------------------------
+# `DeliveryModel` is `delivery_common.domain.Delivery` exported under another name, so autodoc
+# would only print "alias of Delivery". Document it in full, with its fields, under its public name.
+from sphinxcontrib.autodoc_pydantic.directives.autodocumenters import (  # noqa: E402  # ty: ignore[unresolved-import]
+    PydanticModelDocumenter,
+)
+
+_pydantic_import_object = PydanticModelDocumenter.import_object
+
+
+def _import_object(self, raiseerror=False):
+    imported = _pydantic_import_object(self, raiseerror)
+    if imported and self.objpath == ["DeliveryModel"]:
+        self.doc_as_attr = False
+    return imported
+
+
+PydanticModelDocumenter.import_object = _import_object
+
+
+def setup(app):
+    app.connect("missing-reference", _resolve_bare_names)

@@ -45,6 +45,14 @@ from delivery_common.domain import (
 from delivery_common.validation import validate_delivery_ids
 
 
+def experimental_draft_warning():
+    logger.warning(
+        "The draft delivery feature is in development and may undergo significant changes. "
+        "In particular, running the create, extend and publish commands in parallel on the same draft is not supported "
+        "and may lead to unexpected results."
+    )
+
+
 def get_local_path_s3_keys_mapping(
     files: list[FileToUpload],
     delivery_id: str,
@@ -203,6 +211,7 @@ def create_draft(
     dataset_id: str,
     dry_run: bool,
 ) -> Delivery:
+    experimental_draft_warning()
     pushing_entity_config = get_pushing_entity_config(ctx, product_id, dataset_id)
     pushing_entity_id = pushing_entity_config.pushing_entity.name
     validate_delivery_ids(pushing_entity_id, product_id, dataset_id, pushing_entity_config.pushing_entity)
@@ -225,6 +234,7 @@ def publish_draft(
     delivery_id: str,
     dry_run: bool,
 ) -> Delivery:
+    experimental_draft_warning()
     draft = load_draft(ctx, delivery_id)
     pushing_entity_config = get_pushing_entity_config(ctx, draft.product_id, draft.dataset_id)
     pushing_entity_id = pushing_entity_config.pushing_entity.name
@@ -356,6 +366,7 @@ def delivery(
     dry_run: bool,
     disable_progress_bar: bool,
 ) -> tuple[ResponseDelivery, Delivery]:
+
     pushing_entity_config = get_pushing_entity_config(ctx, product_id, dataset_id)
     pushing_entity_id = pushing_entity_config.pushing_entity.name
 
@@ -414,6 +425,7 @@ def extend_draft(
     dry_run: bool,
     disable_progress_bar: bool,
 ) -> tuple[ResponseDelivery, Delivery]:
+    experimental_draft_warning()
     draft = load_draft(ctx, delivery_id)
     product_id = draft.product_id
     dataset_id = draft.dataset_id

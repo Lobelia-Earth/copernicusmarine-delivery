@@ -1,5 +1,9 @@
 # Draft deliveries
 
+```{warning}
+The draft delivery feature is in development and may undergo significant changes. In particular, running the [create](#draft-create), [extend](#draft-extend) and [publish](#draft-publish) commands in parallel on the same draft is not supported and may lead to unexpected results.
+```
+
 This page shows how to create, extend and publish a [draft delivery](concepts.md#draft-delivery), with the command line and with Python.
 
 ```{important}

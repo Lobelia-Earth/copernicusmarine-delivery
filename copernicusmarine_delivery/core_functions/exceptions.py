@@ -7,4 +7,4 @@ class ConnectionRefusedException(Exception):
 
 
 class DraftDeliveryNotFoundError(Exception):
-    """Raised when trying to append or push a draft delivery and it could not be found."""
+    """Raised when a draft is not found: it may be already published, expired or belong to another pushing entity."""
