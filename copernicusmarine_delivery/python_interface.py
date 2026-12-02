@@ -21,6 +21,7 @@ from copernicusmarine_delivery.core_functions.delivery import (
 )
 from copernicusmarine_delivery.core_functions.domain import Delete as _Delete
 from copernicusmarine_delivery.core_functions.domain import (
+    FileMapping,
     ResponseDelete,
     ResponseDelivery,
     ResponseUpload,
@@ -53,11 +54,11 @@ class Upload(_Upload):
         >>> Upload(files=["data/file.nc"]).submit("product-id", "dataset-id")
     """
 
-    def add(self, file: str) -> None:
+    def add(self, file: str | FileMapping) -> None:
         """Add a local file to upload.
 
         Args:
-            file: Relative or absolute path of a local file.
+            file: Relative or absolute path of a local file, or a `FileMapping`.
                 See :ref:`File paths and anchors <file-paths-and-anchors>`.
         """
         super().add(file)

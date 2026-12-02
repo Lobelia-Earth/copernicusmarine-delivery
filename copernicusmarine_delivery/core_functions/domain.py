@@ -1,6 +1,6 @@
 from collections.abc import Sequence
 from pathlib import Path
-from typing import Literal, NewType, cast
+from typing import Literal, NamedTuple, NewType, cast
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -37,6 +37,11 @@ class ToUploadOperation(BaseModel):
 
     operation: OperationNames = Field(default=OperationNames.upload)
     files: list[FileToUpload] = Field(default_factory=list)
+
+
+class LocalPathToS3Key(NamedTuple):
+    local_path: Path
+    s3_key: str
 
 
 class S3File(BaseModel):

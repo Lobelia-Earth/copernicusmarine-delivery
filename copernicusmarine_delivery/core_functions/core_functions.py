@@ -21,6 +21,7 @@ from copernicusmarine_delivery.core_functions.domain import (
     FileMapping,
     FileToUpload,
     GetPushingEntityConfigResponse,
+    LocalPathToS3Key,
     NoSuccessfulUploadsError,
     PutFilesResult,
     ResponseDelete,
@@ -58,12 +59,12 @@ def get_local_path_s3_keys_mapping(
     delivery_id: str,
     product_id: str,
     dataset_id: str,
-) -> list[tuple[Path, str]]:
+) -> list[LocalPathToS3Key]:
     """(local path, S3 key) pairs. A list, not a dict: the same local file can go to several keys."""
     return [
-        (
-            Path(file.local_path),
-            NEW_DATA_BUCKET_PATH.format(
+        LocalPathToS3Key(
+            local_path=Path(file.local_path),
+            s3_key=NEW_DATA_BUCKET_PATH.format(
                 delivery_id=delivery_id,
                 product_id=product_id,
                 dataset_id=dataset_id,

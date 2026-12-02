@@ -1,3 +1,4 @@
+from copernicusmarine_delivery.core_functions.domain import LocalPathToS3Key
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -67,8 +68,8 @@ def test_upload_multiple_files(
     ingestion_bucket: str,
 ):
     mapping = [
-        (RESOURCES / "file1.txt", "data/test/file1.txt"),
-        (RESOURCES / "file2.txt", "data/test/file2.txt"),
+        LocalPathToS3Key(RESOURCES / "file1.txt", "data/test/file1.txt"),
+        LocalPathToS3Key(RESOURCES / "file2.txt", "data/test/file2.txt"),
     ]
     result = service.upload_multiple_files(
         mapping,
@@ -87,8 +88,8 @@ def test_upload_multiple_files(
 @pytest.mark.slow
 def test_upload_multiple_files_partial_failure(service: S3Client, ingestion_bucket: str):
     mapping = [
-        (RESOURCES / "file1.txt", "data/test/file1.txt"),
-        (Path("nonexistent/file.nc"), "data/test/missing.nc"),
+        LocalPathToS3Key(RESOURCES / "file1.txt", "data/test/file1.txt"),
+        LocalPathToS3Key(Path("nonexistent/file.nc"), "data/test/missing.nc"),
     ]
     result = service.upload_multiple_files(
         mapping,
