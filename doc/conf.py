@@ -151,7 +151,7 @@ def _resolve_bare_names(app, env, node, contnode):
 # -- DeliveryModel -----------------------------------------------------------
 # `DeliveryModel` is `delivery_common.domain.Delivery` exported under another name, so autodoc
 # would only print "alias of Delivery". Document it in full, with its fields, under its public name.
-from sphinxcontrib.autodoc_pydantic.directives.autodocumenters import (  # noqa: E402  # ty: ignore[unresolved-import]
+from sphinxcontrib.autodoc_pydantic.directives.autodocumenters import (  # noqa: E402  # ty: ignore[import-not-found]
     PydanticModelDocumenter,
 )
 

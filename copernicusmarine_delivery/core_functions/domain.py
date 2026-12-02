@@ -80,6 +80,8 @@ class BaseResponse(BaseModel):
     dry_run: bool | None = None
     """True if this was a dry run: nothing was uploaded, deleted or published."""
 
+    model_config = ConfigDict(frozen=True)
+
     def _get_summary(self) -> GetSummaryResponse:
         """
         Return the summary message and the upload/failed/delete counts.
