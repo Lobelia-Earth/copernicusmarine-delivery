@@ -29,4 +29,5 @@ troubleshooting
 faq
 best-practices
 roadmap
+changelog
 ```
