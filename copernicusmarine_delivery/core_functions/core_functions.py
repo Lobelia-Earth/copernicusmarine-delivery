@@ -79,8 +79,7 @@ def upload(
     ctx: ServiceContext,
     product_id: str,
     dataset_id: str,
-    files: Sequence[str | FileMapping],
-    anchor: str | None,
+    files: list[FileMapping],
     raise_on_upload_error: bool,
     max_concurrent_uploads: int,
     chunk_size_bytes: int,
@@ -107,7 +106,6 @@ def upload(
         files,
         dataset_id,
         product_id,
-        anchor,
     )
     validate_delivery_duplicates([to_upload_operation])
     validate_delivery_sizes(ctx.config.api_limits, [to_upload_operation])
@@ -303,7 +301,9 @@ def _process_operations(
                 pending_operations.append(operation)
             case Upload():
                 to_upload_operation = create_and_validate_to_upload_operation(
-                    operation.files, dataset_id, product_id, operation.anchor
+                    operation.files,
+                    dataset_id,
+                    product_id,
                 )
                 pending_operations.append(to_upload_operation)
 
@@ -477,31 +477,20 @@ def extend_draft(
 
 
 def create_and_validate_to_upload_operation(
-    files: Sequence[str | FileMapping],
+    files: list[FileMapping],
     dataset_id: str,
     product_id: str,
-    anchor: str | None,
 ) -> ToUploadOperation:
-    # TODO `FileToUpload` could have src/dest (if no src is given, then src == dest).
-    validate_upload_files(files, dataset_id, product_id, anchor)
+    validate_upload_files(files, dataset_id, product_id)
     to_upload_files = []
     for file in files:
-        if isinstance(file, FileMapping):
-            to_upload_files.append(
-                FileToUpload(
-                    local_path=file.source,
-                    key_suffix=file.destination,
-                    file_size_mb=os.path.getsize(file.source) / (1024 * 1024),
-                )
+        to_upload_files.append(
+            FileToUpload(
+                local_path=file.source,
+                key_suffix=local_path_to_key_suffix(file.destination, file.anchor),
+                file_size_mb=os.path.getsize(file.source) / (1024 * 1024),
             )
-        else:
-            to_upload_files.append(
-                FileToUpload(
-                    local_path=file,
-                    key_suffix=local_path_to_key_suffix(file, anchor),
-                    file_size_mb=os.path.getsize(file) / (1024 * 1024),
-                )
-            )
+        )
     return ToUploadOperation(files=to_upload_files)
 
 

@@ -15,6 +15,7 @@ from copernicusmarine_delivery.core_functions.constants import (
 )
 from copernicusmarine_delivery.core_functions.core_functions import upload
 from copernicusmarine_delivery.core_functions.delivery import get_deliveries
+from copernicusmarine_delivery.core_functions.domain import files_str_to_file_mappings
 from copernicusmarine_delivery.core_functions.utils import megabytes_to_bytes
 
 MOCK_FILES = [
@@ -26,10 +27,9 @@ PUSHING_ENTITY_ID = "GLO-MERCATOR-TOULOUSE-FR"
 
 def _upload(files: list[str], dataset_id: str, product_id: str, anchor: str | None):
     return upload(
-        files=files,
+        files=files_str_to_file_mappings(files, anchor=anchor),
         dataset_id=dataset_id,
         product_id=product_id,
-        anchor=anchor,
         raise_on_upload_error=False,
         max_concurrent_uploads=MAX_CONCURRENT_UPLOADS,
         chunk_size_bytes=megabytes_to_bytes(DEFAULT_CHUNK_SIZE_MB),

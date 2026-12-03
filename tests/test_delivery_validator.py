@@ -11,6 +11,7 @@ from copernicusmarine_delivery.core_functions.delivery_validator import (
 )
 from copernicusmarine_delivery.core_functions.domain import (
     APILimits,
+    FileMapping,
     FileToUpload,
     InvalidDeliverySizeError,
     ToUploadOperation,
@@ -142,10 +143,15 @@ def test_missing_anchor_raises(caplog):
     with caplog.at_level("ERROR"):
         with pytest.raises(InvalidFilesError):
             validate_upload_files(
-                ["tests/resources/dataset1/file1.txt"],
+                [
+                    FileMapping(
+                        source="tests/resources/dataset1/file1.txt",
+                        destination="tests/resources/dataset1/file1.txt",
+                        anchor="does-not-exist",
+                    )
+                ],
                 "dataset1",
                 "product1",
-                anchor="does-not-exist",
             )
         assert "does-not-exist" in caplog.text
 
@@ -154,10 +160,13 @@ def test_no_anchor_and_dataset_id_in_path_is_rejected(caplog):
     with caplog.at_level("ERROR"):
         with pytest.raises(InvalidFilesError):
             validate_upload_files(
-                ["tests/resources/dataset1/file1.txt"],
+                [
+                    FileMapping(
+                        source="tests/resources/dataset1/file1.txt", destination="tests/resources/dataset1/file1.txt"
+                    )
+                ],
                 "dataset1",
                 "product1",
-                anchor=None,
             )
         assert (
             "No anchor specified and product_id (product1) or dataset_id (dataset1) found in local path" in caplog.text
@@ -165,14 +174,16 @@ def test_no_anchor_and_dataset_id_in_path_is_rejected(caplog):
 
 
 def test_no_anchor_and_absolute_path_is_rejected(caplog):
-    path = Path("tests/resources/file1.txt").absolute()
+    file = FileMapping(
+        source=Path("tests/resources/file1.txt").absolute().as_posix(),
+        destination=Path("tests/resources/file1.txt").absolute().as_posix(),
+    )
     with caplog.at_level("ERROR"):
         with pytest.raises(InvalidFilesError):
             validate_upload_files(
-                [str(path)],
+                [file],
                 "dataset1",
                 "product1",
-                anchor=None,
             )
         assert "Absolute paths are only allowed if an anchor is given" in caplog.text
 

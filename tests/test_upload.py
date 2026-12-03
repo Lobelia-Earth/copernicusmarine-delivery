@@ -16,6 +16,7 @@ from copernicusmarine_delivery.core_functions.constants import (
     MAX_CONCURRENT_UPLOADS,
 )
 from copernicusmarine_delivery.core_functions.core_functions import upload
+from copernicusmarine_delivery.core_functions.domain import files_str_to_file_mappings
 from copernicusmarine_delivery.core_functions.utils import megabytes_to_bytes
 from copernicusmarine_delivery.s3_client import S3Client
 
@@ -48,10 +49,12 @@ def test_upload_python_interface(
     ingestion_service,
 ):
     response, delivery = upload(
-        files=MOCK_FILES,
+        files=files_str_to_file_mappings(
+            MOCK_FILES,
+            anchor="dataset1",
+        ),
         dataset_id="dataset1",
         product_id="product1",
-        anchor="dataset1",
         raise_on_upload_error=False,
         max_concurrent_uploads=MAX_CONCURRENT_UPLOADS,
         chunk_concurrency=CHUNK_CONCURRENCY,
@@ -157,10 +160,9 @@ def test_upload_raises_on_invalid_delivery_ids(monkeypatch, ingestion_service):
     monkeypatch.setattr(S3Client, "get_file_stream", lambda self, **kwargs: _UNKNOWN_ENTITY_YAML)
     with pytest.raises(InvalidDeliveryIdsError) as exc_info:
         upload(
-            files=MOCK_FILES,
+            files=files_str_to_file_mappings(MOCK_FILES, anchor="dataset1"),
             dataset_id=DATASET_ID,
             product_id="product1",
-            anchor="dataset1",
             raise_on_upload_error=False,
             max_concurrent_uploads=MAX_CONCURRENT_UPLOADS,
             chunk_size_bytes=megabytes_to_bytes(DEFAULT_CHUNK_SIZE_MB),
@@ -182,10 +184,9 @@ def test_upload_one_file_cannot_be_uploaded(monkeypatch, snapshot, glo_mercator_
     monkeypatch.setattr(S3Client, "_put_with_os_error_retry", mock__put_with_os_error_retry)
 
     response, delivery = upload(
-        files=MOCK_FILES,
+        files=files_str_to_file_mappings(MOCK_FILES, anchor="dataset1"),
         dataset_id=DATASET_ID,
         product_id=PRODUCT_ID,
-        anchor="dataset1",
         raise_on_upload_error=False,
         max_concurrent_uploads=MAX_CONCURRENT_UPLOADS,
         chunk_size_bytes=megabytes_to_bytes(DEFAULT_CHUNK_SIZE_MB),

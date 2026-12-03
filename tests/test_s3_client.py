@@ -1,4 +1,3 @@
-from copernicusmarine_delivery.core_functions.domain import LocalPathToS3Key
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -10,7 +9,7 @@ from obstore.store import S3Store
 from copernicusmarine_delivery import ErrorFile
 from copernicusmarine_delivery.context import build_context
 from copernicusmarine_delivery.core_functions.constants import DEFAULT_CHUNK_SIZE_MB
-from copernicusmarine_delivery.core_functions.domain import S3File
+from copernicusmarine_delivery.core_functions.domain import LocalPathToS3Key, S3File
 from copernicusmarine_delivery.core_functions.exceptions import NoSuchBucketException
 from copernicusmarine_delivery.core_functions.utils import megabytes_to_bytes
 from copernicusmarine_delivery.s3_client import (

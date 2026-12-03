@@ -1,8 +1,7 @@
-from collections.abc import Sequence
 from pathlib import Path
-from typing import Literal, NamedTuple, NewType, cast
+from typing import Literal, NamedTuple, NewType
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator
 
 from copernicusmarine_delivery.logger import logger
 from delivery_common.domain import (
@@ -260,6 +259,15 @@ class ResponseDelivery(BaseResponse):
 class FileMapping(BaseModel):
     source: str
     destination: str
+    anchor: str | None = None
+
+
+def files_str_to_file_mappings(files: list[str] | list[FileMapping], anchor: str | None) -> list[FileMapping]:
+    return [_file_str_to_file_mapping(file, anchor) for file in files]
+
+
+def _file_str_to_file_mapping(file: str | FileMapping, anchor: str | None) -> FileMapping:
+    return FileMapping(source=file, destination=file, anchor=anchor) if isinstance(file, str) else file
 
 
 # `operation` is the discriminator used to parse delivery files. `init=False` keeps it
@@ -267,22 +275,20 @@ class FileMapping(BaseModel):
 class Upload(BaseModel):
     operation: Literal[OperationNames.upload] = Field(default=OperationNames.upload, init=False)
     anchor: str | None = None
-    files: Sequence[str | FileMapping]
+    files: list[FileMapping]
 
-    @field_validator("files", mode="after")
+    @field_validator("files", mode="before")
     @classmethod
-    def _as_list(cls, files: Sequence[str | FileMapping]) -> list[str | FileMapping]:
-        # `Sequence` (covariant) so callers can pass a `list[str]` without type errors.
-        # Sequence does not allow to `append`, it is read-only, with this,
-        # it is always stored as a `list`, so `add` can append in place.
-        return list(files)
+    def _coerce_files(cls, files, info: ValidationInfo) -> list[FileMapping]:
+        # see: https://pydantic.dev/docs/validation/dev/concepts/validators/#validation-info
+        return [_file_str_to_file_mapping(file, info.data.get("anchor")) for file in files]
 
     def add(self, file: str | FileMapping) -> None:
         """Add a file to the operation.
 
         :param file: Path of the file, or a `FileMapping`. See `File paths and anchors` in the documentation.
         """
-        cast(list[str | FileMapping], self.files).append(file)
+        self.files.append(_file_str_to_file_mapping(file, self.anchor))
 
 
 class Delete(BaseModel):
