@@ -119,6 +119,7 @@ Rules:
 - If the folder name appears more than once in a path, the **first** occurrence is used.
 - The anchor is set **per upload operation**: different operations of the same delivery can use different anchors.
 - The anchor is only used by **upload**. For delete, you pass the S3 MDS suffix directly.
+- The anchor can only be used when the files are plain paths. It cannot be combined with [source/destination pairs](#choosing-the-destination-source-and-destination).
 - Without anchor, the full relative path is kept. Absolute paths are rejected.
 
 More examples:
@@ -143,6 +144,22 @@ local paths:    /data/dataset1/2024/a.nc  and  /data/dataset1/2025/b.nc
 anchor:         dataset1
 s3 mds suffixes: 2024/a.nc  and  2025/b.nc
 ```
+
+### Choosing the destination: source and destination
+
+Instead of a plain path, an upload file can be a **source/destination pair**: `source` is the local path of the file, and `destination` is the S3 MDS suffix you want, exactly as written. Use it when the local layout does not match the one you want in MDS and an `anchor` is not enough.
+
+```text
+source:         /data/run_42/output_final.nc
+destination:    2024/01/file.nc
+S3 MDS key:     productID/datasetID/2024/01/file.nc
+```
+
+Rules:
+
+- The `destination` must be a valid S3 MDS suffix: without productID or datasetID, and not an absolute path.
+- **An upload operation takes either plain paths or source/destination pairs, never a mix of both.** Mixing them in the same operation is rejected. Use two upload operations in the same delivery if you need both.
+- The `anchor` only applies to plain paths. Setting it on an operation with source/destination pairs is rejected.
 
 ### Using symbolic links
 
@@ -189,6 +206,18 @@ delivery:                      # required. List of operations, run in order
     anchor: <string>           # optional. upload only. Folder name in the local paths
 ```
 
+For `upload`, `files` can instead be a list of `{source, destination}` pairs (see [source and destination](#choosing-the-destination-source-and-destination)). Plain paths and pairs cannot be mixed in the same operation, and `anchor` cannot be used with pairs:
+
+```yaml
+delivery:
+  - operation: upload
+    files:
+      - source: /data/run_42/output_final.nc
+        destination: 2024/01/file.nc
+      - source: /data/run_42/output_final_2.nc
+        destination: 2024/02/file.nc
+```
+
 Also, note that because [JSON is a subset of YAML](https://yaml.org/spec/1.2.1/#id2759572) you can also write this file in JSON format:
 
 ```json
@@ -220,8 +249,8 @@ delivery:
 | --- | --- | --- | --- |
 | `delivery` | yes | | List of operations. They run in the order they are written. |
 | `operation` | yes | | `upload` or `delete`. |
-| `files` | yes | both | For `upload`, local file paths (relative or absolute). For `delete`, [S3 MDS suffixes](#folder-structure-and-path). |
-| `anchor` | no | `upload` | Folder name that marks where the S3 MDS suffix starts. See [using the anchor](#using-the-anchor). |
+| `files` | yes | both | For `upload`, local file paths (relative or absolute), or `source`/`destination` pairs, but not both in the same operation. For `delete`, [S3 MDS suffixes](#folder-structure-and-path). |
+| `anchor` | no | `upload` | Folder name that marks where the S3 MDS suffix starts. Only with plain paths. See [using the anchor](#using-the-anchor). |
 
 The product and the dataset are not part of the file: they are passed with `--product-id` and `--dataset-id`, which is why a delivery file is always for one dataset.
 

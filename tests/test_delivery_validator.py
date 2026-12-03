@@ -11,9 +11,9 @@ from copernicusmarine_delivery.core_functions.delivery_validator import (
 )
 from copernicusmarine_delivery.core_functions.domain import (
     APILimits,
-    FileMapping,
     FileToUpload,
     InvalidDeliverySizeError,
+    ResolvedFileMapping,
     ToUploadOperation,
 )
 from copernicusmarine_delivery.core_functions.utils import (
@@ -144,7 +144,7 @@ def test_missing_anchor_raises(caplog):
         with pytest.raises(InvalidFilesError):
             validate_upload_files(
                 [
-                    FileMapping(
+                    ResolvedFileMapping(
                         source="tests/resources/dataset1/file1.txt",
                         destination="tests/resources/dataset1/file1.txt",
                         anchor="does-not-exist",
@@ -161,7 +161,7 @@ def test_no_anchor_and_dataset_id_in_path_is_rejected(caplog):
         with pytest.raises(InvalidFilesError):
             validate_upload_files(
                 [
-                    FileMapping(
+                    ResolvedFileMapping(
                         source="tests/resources/dataset1/file1.txt", destination="tests/resources/dataset1/file1.txt"
                     )
                 ],
@@ -174,7 +174,7 @@ def test_no_anchor_and_dataset_id_in_path_is_rejected(caplog):
 
 
 def test_no_anchor_and_absolute_path_is_rejected(caplog):
-    file = FileMapping(
+    file = ResolvedFileMapping(
         source=Path("tests/resources/file1.txt").absolute().as_posix(),
         destination=Path("tests/resources/file1.txt").absolute().as_posix(),
     )

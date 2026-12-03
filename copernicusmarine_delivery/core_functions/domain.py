@@ -1,7 +1,7 @@
 from pathlib import Path
 from typing import Literal, NamedTuple, NewType
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from copernicusmarine_delivery.logger import logger
 from delivery_common.domain import (
@@ -259,15 +259,12 @@ class ResponseDelivery(BaseResponse):
 class FileMapping(BaseModel):
     source: str
     destination: str
+
+
+class ResolvedFileMapping(FileMapping):
+    """Internal: what the pipeline consumes. `anchor` is only set when built from plain paths (`list[str]`)."""
+
     anchor: str | None = None
-
-
-def files_str_to_file_mappings(files: list[str] | list[FileMapping], anchor: str | None) -> list[FileMapping]:
-    return [_file_str_to_file_mapping(file, anchor) for file in files]
-
-
-def _file_str_to_file_mapping(file: str | FileMapping, anchor: str | None) -> FileMapping:
-    return FileMapping(source=file, destination=file, anchor=anchor) if isinstance(file, str) else file
 
 
 # `operation` is the discriminator used to parse delivery files. `init=False` keeps it
@@ -275,20 +272,40 @@ def _file_str_to_file_mapping(file: str | FileMapping, anchor: str | None) -> Fi
 class Upload(BaseModel):
     operation: Literal[OperationNames.upload] = Field(default=OperationNames.upload, init=False)
     anchor: str | None = None
-    files: list[FileMapping]
+    # Single type per operation is enforced, a mixed list matches neither member -> ValidationError
+    files: list[str] | list[FileMapping]
 
-    @field_validator("files", mode="before")
-    @classmethod
-    def _coerce_files(cls, files, info: ValidationInfo) -> list[FileMapping]:
-        # see: https://pydantic.dev/docs/validation/dev/concepts/validators/#validation-info
-        return [_file_str_to_file_mapping(file, info.data.get("anchor")) for file in files]
+    @model_validator(mode="after")
+    def _anchor_needs_str_files(self):
+        if self.anchor and not all(isinstance(file, str) for file in self.files):
+            raise ValueError("`anchor` can only be used when `files` are plain paths (str).")
+        return self
+
+    @property
+    def resolved_files(self) -> list[ResolvedFileMapping]:
+        return [
+            ResolvedFileMapping(source=file, destination=file, anchor=self.anchor)
+            if isinstance(file, str)
+            else ResolvedFileMapping(**file.model_dump())
+            for file in self.files
+        ]
 
     def add(self, file: str | FileMapping) -> None:
         """Add a file to the operation.
 
         :param file: Path of the file, or a `FileMapping`. See `File paths and anchors` in the documentation.
         """
-        self.files.append(_file_str_to_file_mapping(file, self.anchor))
+        # FIXME which way should we do this
+        # One option (this is quadratic, O(n²), but should not really matter as it is not really feasible to "add" 10 million files):
+        # Revalidate so the one-type-per-operation and anchor rules also hold for added files.
+        self.files = type(self).model_validate({"files": [*self.files, file], "anchor": self.anchor}).files
+        # another option (this is O(1)):
+        # is_str = isinstance(file, str)
+        # if self.files and is_str != isinstance(self.files[0], str):
+        #     raise ValueError("Cannot mix plain paths (str) and FileMapping in one operation.")
+        # if self.anchor and not is_str:
+        #     raise ValueError("`anchor` can only be used when `files` are plain paths (str).")
+        # cast(list[str | FileMapping], self.files).append(file)
 
 
 class Delete(BaseModel):

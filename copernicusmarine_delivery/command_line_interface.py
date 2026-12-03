@@ -37,7 +37,6 @@ from copernicusmarine_delivery.core_functions.domain import (
     Delete,
     DeliveryFile,
     Upload,
-    files_str_to_file_mappings,
 )
 from copernicusmarine_delivery.core_functions.utils import megabytes_to_bytes
 from copernicusmarine_delivery.logger import LOG_LEVELS, logger
@@ -504,7 +503,7 @@ def upload(
     response, delivery = _upload(
         product_id=product_id,
         dataset_id=dataset_id,
-        files=files_str_to_file_mappings(source, anchor),
+        files=Upload(files=list(source), anchor=anchor).resolved_files,
         raise_on_upload_error=raise_on_upload_error,
         max_concurrent_uploads=max_concurrent_uploads,
         chunk_size_bytes=megabytes_to_bytes(chunk_size_mb),

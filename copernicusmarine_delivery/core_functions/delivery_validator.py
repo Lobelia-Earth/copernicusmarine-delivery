@@ -3,9 +3,9 @@ from pathlib import Path
 
 from copernicusmarine_delivery.core_functions.domain import (
     APILimits,
-    FileMapping,
     InvalidDeliverySizeError,
     InvalidFilesError,
+    ResolvedFileMapping,
     ToUploadOperation,
 )
 from copernicusmarine_delivery.core_functions.utils import local_path_to_key_suffix
@@ -72,7 +72,7 @@ def _warn_if_file_type_unsupported(file_path: Path) -> None:
         )
 
 
-def _validate_mapping(file: FileMapping, dataset_id: str, product_id: str) -> InvalidFile | None:
+def _validate_mapping(file: ResolvedFileMapping, dataset_id: str, product_id: str) -> InvalidFile | None:
     source_path = Path(file.source)
     if invalid_file := _check_source(source_path):
         return invalid_file
@@ -81,15 +81,15 @@ def _validate_mapping(file: FileMapping, dataset_id: str, product_id: str) -> In
     if file.anchor and file.anchor not in destination.parts:
         return InvalidFile(
             local_path=destination,
-            reason=f"Expected anchor ({file.anchor}) was not found in local path: {destination}",
+            reason=f"Expected anchor ({file.anchor}) was not found in local path",
         )
     if not file.anchor:
         if dataset_id in destination.parts or product_id in destination.parts:
             return InvalidFile(
-                local_path=destination,
+                local_path=source_path,
                 reason=(
-                    f"No anchor specified and product_id ({product_id}) or dataset_id ({dataset_id}) found in local path: {destination}. "
-                    "This will most probably produce an invalid S3 MDS suffix. For specific cases, please contact User Support."
+                    f"No anchor specified and product_id ({product_id}) or dataset_id ({dataset_id}) found in local path: "
+                    f"{file.destination}"
                 ),
             )
         if destination.is_absolute():
@@ -97,7 +97,7 @@ def _validate_mapping(file: FileMapping, dataset_id: str, product_id: str) -> In
                 local_path=destination,
                 reason=(
                     f"Absolute paths are only allowed if an anchor is given: {destination}. "
-                    "This will most probably produce an invalid S3 MDS suffix. For specific cases, please contact User Support."
+                    "This will most probably produce an invalid S3 MDS suffix. destination specific cases, please contact User Support."
                 ),
             )
         if not acceptable_key_suffix(str(destination), file.anchor):
@@ -111,7 +111,7 @@ def _validate_mapping(file: FileMapping, dataset_id: str, product_id: str) -> In
     return None
 
 
-def validate_upload_files(files: list[FileMapping], dataset_id: str, product_id: str) -> None:
+def validate_upload_files(files: list[ResolvedFileMapping], dataset_id: str, product_id: str) -> None:
     invalid_files = []
     for file in files:
         if invalid_file := _validate_mapping(file, dataset_id, product_id):

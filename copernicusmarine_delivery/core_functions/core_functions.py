@@ -18,12 +18,12 @@ from copernicusmarine_delivery.core_functions.delivery_validator import (
 )
 from copernicusmarine_delivery.core_functions.domain import (
     Delete,
-    FileMapping,
     FileToUpload,
     GetPushingEntityConfigResponse,
     LocalPathToS3Key,
     NoSuccessfulUploadsError,
     PutFilesResult,
+    ResolvedFileMapping,
     ResponseDelete,
     ResponseDelivery,
     ResponseUpload,
@@ -79,7 +79,7 @@ def upload(
     ctx: ServiceContext,
     product_id: str,
     dataset_id: str,
-    files: list[FileMapping],
+    files: list[ResolvedFileMapping],
     raise_on_upload_error: bool,
     max_concurrent_uploads: int,
     chunk_size_bytes: int,
@@ -97,7 +97,7 @@ def upload(
 
     logger.debug(
         f"Creating delivery for:\n\tPU: {pushing_entity_id}\n\tProduct ID: {product_id}\n\tDataset ID: {dataset_id}"
-        f"\n\tFiles: {[Path(file).name if isinstance(file, str) else file.source for file in files]}"
+        f"\n\tFiles: {[file.source for file in files]}"
     )
 
     validate_delivery_ids(pushing_entity_id, product_id, dataset_id, pushing_entity_config.pushing_entity)
@@ -301,7 +301,7 @@ def _process_operations(
                 pending_operations.append(operation)
             case Upload():
                 to_upload_operation = create_and_validate_to_upload_operation(
-                    operation.files,
+                    operation.resolved_files,
                     dataset_id,
                     product_id,
                 )
@@ -477,7 +477,7 @@ def extend_draft(
 
 
 def create_and_validate_to_upload_operation(
-    files: list[FileMapping],
+    files: list[ResolvedFileMapping],
     dataset_id: str,
     product_id: str,
 ) -> ToUploadOperation:
