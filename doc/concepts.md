@@ -206,7 +206,11 @@ delivery:                      # required. List of operations, run in order
     anchor: <string>           # optional. upload only. Folder name in the local paths
 ```
 
-For `upload`, `files` can instead be a list of `{source, destination}` pairs (see [source and destination](#choosing-the-destination-source-and-destination)). Plain paths and pairs cannot be mixed in the same operation, and `anchor` cannot be used with pairs:
+For `upload`, `files` can instead be a list of `{source, destination}` pairs (see [source and destination](#choosing-the-destination-source-and-destination)).
+
+```{warning}
+Plain paths and pairs cannot be mixed in the same operation, and `anchor` cannot be used with pairs.
+```
 
 ```yaml
 delivery:

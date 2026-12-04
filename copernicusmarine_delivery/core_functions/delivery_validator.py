@@ -1,3 +1,4 @@
+import os
 from collections import Counter
 from pathlib import Path
 
@@ -116,14 +117,17 @@ def validate_delivery_duplicates(
     draft: Delivery | None = None,
 ) -> None:
     """
-    Duplicates are looked for on the S3 key suffix, which is what collides, not on the local path.
-    The operations of the draft they will be appended to (if any) are taken into account.
+    A local source file can only be uploaded once per delivery, and an S3 key suffix can only be written once.
+    So sources and keys are one-to-one.
     Upload and delete keys are kept apart on purpose: deleting and uploading the same file in one delivery is allowed.
+    Sources are compared as absolute normalized paths, without resolving symbolic links.
     """
     upload_keys = []
+    upload_local_sources = []
     delete_keys = []
     for operation in pending_operations:
         if isinstance(operation, ToUploadOperation):
+            upload_local_sources.extend(os.path.normpath(os.path.abspath(file.local_path)) for file in operation.files)
             upload_keys.extend(file.key_suffix for file in operation.files)
         elif isinstance(operation, DeleteOperation):
             delete_keys.extend(file.key_suffix for file in operation.files)
@@ -135,6 +139,9 @@ def validate_delivery_duplicates(
                 delete_keys.extend(file.key_suffix for file in draft_operation.files)
 
     invalid_files = [
+        InvalidFile(local_path=Path(source), reason="Same source file uploaded more than once in the delivery.")
+        for source in duplicate_files(upload_local_sources)
+    ] + [
         InvalidFile(local_path=Path(key), reason="Duplicate S3 key suffix.")
         for key in duplicate_files(upload_keys) + duplicate_files(delete_keys)
     ]

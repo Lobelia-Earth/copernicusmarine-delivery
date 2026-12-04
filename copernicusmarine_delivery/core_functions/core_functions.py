@@ -60,7 +60,7 @@ def get_local_path_s3_keys_mapping(
     product_id: str,
     dataset_id: str,
 ) -> list[LocalPathToS3Key]:
-    """(local path, S3 key) pairs. A list, not a dict: the same local file can go to several keys."""
+    """(local path, S3 key) pairs. The same local file can go to several keys."""
     return [
         LocalPathToS3Key(
             local_path=Path(file.local_path),
@@ -551,8 +551,7 @@ def build_upload_operation_from_put_results(
     The S3 Path in the ingestion bucket is a temporary one (files will be removed from there once uploaded to MDS).
     Such S3 Path then would not add much relevant information to the user.
     """
-    # Matched on the key suffix, not the local path: the same local file can be uploaded to several keys.
-    # Key suffixes are unique within a delivery (see `validate_delivery_duplicates`).
+    # Key suffixes and local paths are both unique within a delivery (see `validate_delivery_duplicates`).
     successful_files_dict = {
         local_path_to_key_suffix(file.ingestion_system_s3_path, anchor=dataset_id): file
         for file in put_files_result.successful_files

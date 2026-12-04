@@ -1,5 +1,5 @@
 from pathlib import Path
-from typing import Literal, NamedTuple, NewType
+from typing import Literal, NamedTuple, NewType, cast
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -295,17 +295,14 @@ class Upload(BaseModel):
 
         :param file: Path of the file, or a `FileMapping`. See `File paths and anchors` in the documentation.
         """
-        # FIXME which way should we do this
-        # One option (this is quadratic, O(n²), but should not really matter as it is not really feasible to "add" 10 million files):
-        # Revalidate so the one-type-per-operation and anchor rules also hold for added files.
-        self.files = type(self).model_validate({"files": [*self.files, file], "anchor": self.anchor}).files
-        # another option (this is O(1)):
-        # is_str = isinstance(file, str)
-        # if self.files and is_str != isinstance(self.files[0], str):
-        #     raise ValueError("Cannot mix plain paths (str) and FileMapping in one operation.")
-        # if self.anchor and not is_str:
-        #     raise ValueError("`anchor` can only be used when `files` are plain paths (str).")
-        # cast(list[str | FileMapping], self.files).append(file)
+        # Validate that only a single type of file exists for the operation.
+        # Validate that if anchor is set, the type is list[str]
+        is_str = isinstance(file, str)
+        if self.files and is_str != isinstance(self.files[0], str):
+            raise ValueError("Cannot mix plain paths (str) and FileMapping in one operation.")
+        if self.anchor and not is_str:
+            raise ValueError("`anchor` can only be used when `files` are plain paths (str).")
+        cast(list[str | FileMapping], self.files).append(file)
 
 
 class Delete(BaseModel):

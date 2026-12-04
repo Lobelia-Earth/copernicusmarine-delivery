@@ -118,6 +118,30 @@ def test_duplicate_key_suffix_from_different_local_paths():
         validate_delivery_duplicates([_to_upload_operation(["a/dataset1/x.nc", "b/dataset1/x.nc"], anchor="dataset1")])
 
 
+@pytest.mark.parametrize("second_source", ["a.nc", "./a.nc", Path("a.nc").absolute().as_posix()])
+def test_same_source_to_different_destinations_is_rejected(second_source, caplog):
+    operation = ToUploadOperation(
+        files=[
+            FileToUpload(local_path="a.nc", key_suffix="x.nc", file_size_mb=1),
+            FileToUpload(local_path=second_source, key_suffix="y.nc", file_size_mb=1),
+        ]
+    )
+    with caplog.at_level("ERROR"):
+        with pytest.raises(InvalidFilesError):
+            validate_delivery_duplicates([operation])
+        assert caplog.text.count("Same source file uploaded more than once") == 1
+        assert "Duplicate S3 key suffix" not in caplog.text
+
+
+def test_same_source_in_different_operations_is_rejected():
+    operations: list[ToUploadOperation | DeleteOperation] = [
+        ToUploadOperation(files=[FileToUpload(local_path="a.nc", key_suffix=key, file_size_mb=1)])
+        for key in ("x.nc", "y.nc")
+    ]
+    with pytest.raises(InvalidFilesError):
+        validate_delivery_duplicates(operations)
+
+
 def test_same_file_uploaded_and_deleted_is_allowed():
     validate_delivery_duplicates([_delete_operation(["x.nc"]), _to_upload_operation(["x.nc"])])
 
