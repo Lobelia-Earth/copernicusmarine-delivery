@@ -503,8 +503,7 @@ def upload(
     response, delivery = _upload(
         product_id=product_id,
         dataset_id=dataset_id,
-        files=source,
-        anchor=anchor,
+        files=Upload(files=list(source), anchor=anchor).resolved_files,
         raise_on_upload_error=raise_on_upload_error,
         max_concurrent_uploads=max_concurrent_uploads,
         chunk_size_bytes=megabytes_to_bytes(chunk_size_mb),

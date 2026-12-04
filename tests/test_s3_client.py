@@ -9,7 +9,7 @@ from obstore.store import S3Store
 from copernicusmarine_delivery import ErrorFile
 from copernicusmarine_delivery.context import build_context
 from copernicusmarine_delivery.core_functions.constants import DEFAULT_CHUNK_SIZE_MB
-from copernicusmarine_delivery.core_functions.domain import S3File
+from copernicusmarine_delivery.core_functions.domain import LocalPathToS3Key, S3File
 from copernicusmarine_delivery.core_functions.exceptions import NoSuchBucketException
 from copernicusmarine_delivery.core_functions.utils import megabytes_to_bytes
 from copernicusmarine_delivery.s3_client import (
@@ -66,10 +66,10 @@ def test_upload_multiple_files(
     s3_client,
     ingestion_bucket: str,
 ):
-    mapping = {
-        RESOURCES / "file1.txt": "data/test/file1.txt",
-        RESOURCES / "file2.txt": "data/test/file2.txt",
-    }
+    mapping = [
+        LocalPathToS3Key(RESOURCES / "file1.txt", "data/test/file1.txt"),
+        LocalPathToS3Key(RESOURCES / "file2.txt", "data/test/file2.txt"),
+    ]
     result = service.upload_multiple_files(
         mapping,
         chunk_size=megabytes_to_bytes(DEFAULT_CHUNK_SIZE_MB),
@@ -86,10 +86,10 @@ def test_upload_multiple_files(
 
 @pytest.mark.slow
 def test_upload_multiple_files_partial_failure(service: S3Client, ingestion_bucket: str):
-    mapping = {
-        RESOURCES / "file1.txt": "data/test/file1.txt",
-        Path("nonexistent/file.nc"): "data/test/missing.nc",
-    }
+    mapping = [
+        LocalPathToS3Key(RESOURCES / "file1.txt", "data/test/file1.txt"),
+        LocalPathToS3Key(Path("nonexistent/file.nc"), "data/test/missing.nc"),
+    ]
     result = service.upload_multiple_files(
         mapping,
         chunk_size=megabytes_to_bytes(DEFAULT_CHUNK_SIZE_MB),
