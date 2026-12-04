@@ -55,27 +55,12 @@ def validate_delete_files(files: list[str]) -> None:
     ...
 
 
-def _check_source(file: Path) -> InvalidFile | None:
-    if not file_exists(file):
-        return InvalidFile(local_path=file, reason="File path does not exist.")
-    if not file_not_empty(file):
-        return InvalidFile(local_path=file, reason="File is empty.")
-    return None
-
-
-def _warn_if_file_type_unsupported(file_path: Path) -> None:
-    # Just a warning for now
-    if not file_type_supported(file_path):
-        logger.warning(
-            "File extension is not supported. There might be some issues downstream. "
-            f"Supported file extensions are: {SUPPORTED_FILE_EXTENTIONS}"
-        )
-
-
-def _validate_mapping(file: ResolvedFileMapping, dataset_id: str, product_id: str) -> InvalidFile | None:
+def _validate_file(file: ResolvedFileMapping, dataset_id: str, product_id: str) -> InvalidFile | None:
     source_path = Path(file.source)
-    if invalid_file := _check_source(source_path):
-        return invalid_file
+    if not file_exists(source_path):
+        return InvalidFile(local_path=source_path, reason="File path does not exist.")
+    if not file_not_empty(source_path):
+        return InvalidFile(local_path=source_path, reason="File is empty.")
 
     destination = Path(file.destination)
     if file.anchor and file.anchor not in destination.parts:
@@ -107,14 +92,18 @@ def _validate_mapping(file: ResolvedFileMapping, dataset_id: str, product_id: st
                     f"Key suffix derived from local path is not acceptable: {destination}. Forbidden patterns are: {FORBIDDEN_KEY_SUFFIX_PATTERNS}"
                 ),
             )
-    _warn_if_file_type_unsupported(destination)
+    if not file_type_supported(destination):
+        logger.warning(
+            "File extension is not supported. There might be some issues downstream. "
+            f"Supported file extensions are: {SUPPORTED_FILE_EXTENTIONS}"
+        )
     return None
 
 
 def validate_upload_files(files: list[ResolvedFileMapping], dataset_id: str, product_id: str) -> None:
     invalid_files = []
     for file in files:
-        if invalid_file := _validate_mapping(file, dataset_id, product_id):
+        if invalid_file := _validate_file(file, dataset_id, product_id):
             invalid_files.append(invalid_file)
     if invalid_files:
         raise InvalidFilesError(
