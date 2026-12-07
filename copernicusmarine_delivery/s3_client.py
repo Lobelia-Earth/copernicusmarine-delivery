@@ -264,7 +264,6 @@ class S3Client:
         dry_run: bool,
         disable_progress_bar: bool,
     ) -> PutFilesResult:
-        """A list of pairs, not a dict: the same local file can be uploaded to several S3 keys."""
         logger.info(f"{'[DRY RUN]: ' if dry_run else ''}Starting to upload {len(local_file_s3_key_pairs)} files ...")
         results = thread_map(
             lambda item: self.upload_file(

@@ -23,8 +23,9 @@ def get_s3_key_suffix(s3_path: S3Path) -> S3KeySuffix:
 
 
 class FileToUpload(BaseModel):
-    """Pre-upload file: checksum not known yet, only available once the upload completes.
-    `local_path` is where the file is read from, `key_suffix` is where it will be in S3 MDS (without product/dataset)."""
+    """
+    Pre-upload file: checksum not known yet, only available once the upload completes.
+    """
 
     file_size_mb: float
     local_path: str
@@ -272,7 +273,6 @@ class ResolvedFileMapping(FileMapping):
 class Upload(BaseModel):
     operation: Literal[OperationNames.upload] = Field(default=OperationNames.upload, init=False)
     anchor: str | None = None
-    # Single type per operation is enforced, a mixed list matches neither member -> ValidationError
     files: list[str] | list[FileMapping]
 
     @model_validator(mode="after")
@@ -295,8 +295,6 @@ class Upload(BaseModel):
 
         :param file: Path of the file, or a `FileMapping`. See `File paths and anchors` in the documentation.
         """
-        # Validate that only a single type of file exists for the operation.
-        # Validate that if anchor is set, the type is list[str]
         is_str = isinstance(file, str)
         if self.files and is_str != isinstance(self.files[0], str):
             raise ValueError("Cannot mix plain paths (str) and FileMapping in one operation.")

@@ -60,7 +60,6 @@ def get_local_path_s3_keys_mapping(
     product_id: str,
     dataset_id: str,
 ) -> list[LocalPathToS3Key]:
-    """(local path, S3 key) pairs. The same local file can go to several keys."""
     return [
         LocalPathToS3Key(
             local_path=Path(file.local_path),
