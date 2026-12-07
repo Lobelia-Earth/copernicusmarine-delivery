@@ -33,7 +33,6 @@
     'dataset_id': 'dataset1',
     'delivery_id': '20120114T120001-product1-9785',
     'error_message': None,
-    'is_draft': False,
     'operations': list([
       dict({
         'files': list([
@@ -88,8 +87,7 @@
     "creation_timestamp": null,
     "status": "pending",
     "status_timestamp": null,
-    "error_message": null,
-    "is_draft": false
+    "error_message": null
   }
   '''
 # ---
@@ -149,8 +147,7 @@
     "creation_timestamp": null,
     "status": "pending",
     "status_timestamp": null,
-    "error_message": null,
-    "is_draft": false
+    "error_message": null
   }
   '''
 # ---

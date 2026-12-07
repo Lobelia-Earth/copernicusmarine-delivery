@@ -6,8 +6,10 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from copernicusmarine_delivery.logger import logger
 from delivery_common.domain import (
     DeleteFile,
+    Delivery,
     ErrorResponseFile,
     InvalidFile,
+    Operation,
     OperationNames,
     PushingEntity,
 )
@@ -351,3 +353,23 @@ class GetPushingEntityConfigResponse(BaseModel):
     s3_endpoint_url: str
 
     model_config = ConfigDict(extra="allow")
+
+
+class PutDraftDeliveryRequest(BaseModel):
+    """Body of PUT /delivery: the operations to add to the draft (creating it if needed)."""
+
+    delivery_id: str
+    pushing_entity_id: str
+    product_id: str
+    dataset_id: str
+    operations: list[Operation]
+
+    @classmethod
+    def from_delivery(cls, delivery: Delivery) -> "PutDraftDeliveryRequest":
+        return cls(
+            delivery_id=delivery.delivery_id,
+            pushing_entity_id=delivery.pushing_entity_id,
+            product_id=delivery.product_id,
+            dataset_id=delivery.dataset_id,
+            operations=delivery.operations,
+        )
