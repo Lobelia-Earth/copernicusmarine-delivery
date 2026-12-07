@@ -46,14 +46,6 @@ from delivery_common.domain import (
 from delivery_common.validation import validate_delivery_ids
 
 
-def experimental_draft_warning():
-    logger.warning(
-        "The draft delivery feature is in development and may undergo significant changes. "
-        "In particular, running the create, extend and publish commands in parallel on the same draft is not supported "
-        "and may lead to unexpected results."
-    )
-
-
 def get_local_path_s3_keys_mapping(
     files: list[FileToUpload],
     delivery_id: str,
@@ -139,7 +131,6 @@ def upload(
         ctx=ctx,
         dry_run=dry_run,
         publish=True,
-        is_draft=False,
     )
 
     return (
@@ -187,7 +178,6 @@ def delete(
         dry_run=dry_run,
         delivery_id=create_delivery_id(product_id),
         publish=True,
-        is_draft=False,
     )
 
     return (
@@ -209,7 +199,6 @@ def create_draft(
     dataset_id: str,
     dry_run: bool,
 ) -> Delivery:
-    experimental_draft_warning()
     pushing_entity_config = get_pushing_entity_config(ctx, product_id, dataset_id)
     pushing_entity_id = pushing_entity_config.pushing_entity.name
     validate_delivery_ids(pushing_entity_id, product_id, dataset_id, pushing_entity_config.pushing_entity)
@@ -222,7 +211,6 @@ def create_draft(
         dry_run=dry_run,
         delivery_id=create_delivery_id(product_id),
         publish=False,
-        is_draft=True,
         ctx=ctx,
     )
 
@@ -232,7 +220,6 @@ def publish_draft(
     delivery_id: str,
     dry_run: bool,
 ) -> Delivery:
-    experimental_draft_warning()
     draft = load_draft(ctx, delivery_id)
     pushing_entity_config = get_pushing_entity_config(ctx, draft.product_id, draft.dataset_id)
     pushing_entity_id = pushing_entity_config.pushing_entity.name
@@ -247,10 +234,8 @@ def publish_draft(
         dry_run=dry_run,
         delivery_id=delivery_id,
         publish=True,
-        is_draft=True,
         draft_delivery=draft,
     )
-    delivery.is_draft = False
     delivery.status = DeliveryStatus.pending
     return delivery
 
@@ -398,7 +383,6 @@ def delivery(
         ctx=ctx,
         delivery_id=delivery_id,
         publish=True,
-        is_draft=False,
     )
 
     return (
@@ -425,7 +409,6 @@ def extend_draft(
     dry_run: bool,
     disable_progress_bar: bool,
 ) -> tuple[ResponseDelivery, Delivery]:
-    experimental_draft_warning()
     draft = load_draft(ctx, delivery_id)
     product_id = draft.product_id
     dataset_id = draft.dataset_id
@@ -458,7 +441,6 @@ def extend_draft(
         ctx=ctx,
         delivery_id=delivery_id,
         publish=False,
-        is_draft=True,
         draft_delivery=draft,
     )
 

@@ -5,6 +5,7 @@ from random import randint
 from typing import TYPE_CHECKING, Literal
 
 from copernicusmarine_delivery.auth import fetch_keycloak_token
+from copernicusmarine_delivery.core_functions.domain import PutDraftDeliveryRequest
 from copernicusmarine_delivery.core_functions.exceptions import DraftDeliveryNotFoundError
 from copernicusmarine_delivery.http_client import http_client
 from copernicusmarine_delivery.logger import logger
@@ -91,13 +92,12 @@ def create_and_upload_delivery(
     delivery_id: str,
     publish: bool,
     ctx: ServiceContext,
-    is_draft: bool,
     draft_delivery: Delivery | None = None,
 ) -> Delivery:
     """
     Build the delivery (on top of ``draft_delivery`` if continuing one) and send it:
     with PUT /delivery if not ``publish`` (creates or overwrites the draft), else with POST /delivery (publishes it).
-    ``is_draft`` is sent in the body: True for a draft, and also when publishing a draft so the server removes it.
+    When publishing a draft, the body carries ``status: draft`` so the server removes the draft.
     ``draft_delivery`` is not modified: the returned delivery is a copy with the new operations appended.
     """
     if draft_delivery:
@@ -111,7 +111,6 @@ def create_and_upload_delivery(
             operations=operations,
             delivery_id=delivery_id,
         )
-    delivery.is_draft = is_draft
 
     if dry_run:
         return delivery
@@ -127,7 +126,7 @@ def create_and_upload_delivery(
         logger.debug(f"PUTting draft delivery to ingestion service at {ctx.ingestion_service_url}/delivery")
         response = http_client.put(
             f"{ctx.ingestion_service_url}/delivery",
-            json=delivery.model_dump(by_alias=True),
+            json=PutDraftDeliveryRequest.from_delivery(delivery).model_dump(by_alias=True),
             headers={"Authorization": f"Bearer {fetch_keycloak_token(ctx)}"},
         )
     response.raise_for_status()

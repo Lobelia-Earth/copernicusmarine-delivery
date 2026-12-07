@@ -1,9 +1,5 @@
 # Draft deliveries
 
-```{warning}
-The draft delivery feature is in development and may undergo significant changes. In particular, running the [create](#draft-create), [extend](#draft-extend) and [publish](#draft-publish) commands in parallel on the same draft is not supported and may lead to unexpected results.
-```
-
 This page shows how to create, extend and publish a [draft delivery](concepts.md#draft-delivery), with the command line and with Python.
 
 ```{important}
@@ -42,6 +38,11 @@ Extending a draft uploads the files of the operations and appends the operations
 
 - At least one operation is required.
 - It fails if the draft is not found, for example if it is already published.
+- It can run in parallel on the same draft. Parallel extensions do not overwrite each other: they are queued and appended one after the other.
+
+```{warning}
+Extensions are queued, so a successful `extend` does not guarantee that the operations were added to the draft. An extension can still fail afterwards, for example if you push duplicates or, rarely, if S3 is unavailable, and you are not notified directly. Before publishing, always check the status of the draft and count its operations and files to make sure everything you extended is there.
+```
 
 **Command line**
 
@@ -75,6 +76,10 @@ draft.extend(
 ## Publish a draft
 
 Publishing sends the draft as it is saved. It only needs the delivery ID. It fails if the draft is not found, for example if it is already published.
+
+```{warning}
+Check the status of the draft and validate the expected number of operations and files before publishing: failed extensions are not reported when you extend (see [Extend a draft](#draft-extend)).
+```
 
 Once published, the delivery is processed like any other: check it with the delivery status ([command line](command-line-interface/usage.md#delivery-status-command) or [Python](python-interface/usage.md#wait-for-a-delivery)).
 
