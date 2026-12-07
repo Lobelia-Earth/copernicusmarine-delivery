@@ -298,11 +298,13 @@ class Delivery(BaseModel):
 
     Check the individual files for details. For further help, contact User Support.
     """
-    is_draft: bool = False
-    """True while the delivery is a draft (created or extended, not published yet)."""
 
     def is_succesful(self) -> bool:
         return self.status not in (DeliveryStatus.failed, DeliveryStatus.partially_failed)
+
+    @property
+    def is_draft(self) -> bool:
+        return self.status == DeliveryStatus.draft
 
     def get_summary(self, show_all: bool) -> str:
         to_print: str = ""

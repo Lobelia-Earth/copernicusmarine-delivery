@@ -63,8 +63,7 @@
       "creation_timestamp": null,
       "status": "pending",
       "status_timestamp": null,
-      "error_message": null,
-      "is_draft": false
+      "error_message": null
     },
     {
       "delivery_id": "20120114T120001-product1-2584",
@@ -97,8 +96,7 @@
       "creation_timestamp": null,
       "status": "pending",
       "status_timestamp": null,
-      "error_message": null,
-      "is_draft": false
+      "error_message": null
     },
     {
       "delivery_id": "20120114T120001-product1-7224",
@@ -123,8 +121,7 @@
       "creation_timestamp": null,
       "status": "pending",
       "status_timestamp": null,
-      "error_message": null,
-      "is_draft": false
+      "error_message": null
     }
   ]
   '''

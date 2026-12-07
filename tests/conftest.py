@@ -202,8 +202,6 @@ def ingestion_service(s3_client, mock_keycloak, monkeypatch):
             if invalid_token_response := validate_test_token_header(request):
                 return invalid_token_response
             body = json.loads(request.content)
-            if not body.get("is_draft"):
-                return httpx.Response(422, json={"detail": "Only draft deliveries can be saved or overwritten."})
             drafts[body["delivery_id"]] = body
             return httpx.Response(201, json=body)
 
@@ -211,6 +209,8 @@ def ingestion_service(s3_client, mock_keycloak, monkeypatch):
             if invalid_token_response := validate_test_token_header(request):
                 return invalid_token_response
             draft = drafts.get(request.url.params["delivery_id"])
+            if draft:
+                draft["status"] = "draft"
             return httpx.Response(200, json={"deliveries": [draft] if draft else []})
 
         if path == "/v1/delivery" and request.method == "POST":
@@ -220,9 +220,9 @@ def ingestion_service(s3_client, mock_keycloak, monkeypatch):
             if not body["operations"]:
                 return httpx.Response(422, json={"detail": "A delivery must have at least one operation."})
             delivery_id = body["delivery_id"]
-            if body.get("is_draft"):  # published from a draft: the draft is deleted and the delivery is not a draft
+            if body.get("status") == "draft":  # published from a draft: the draft is deleted
                 drafts.pop(delivery_id, None)
-                body["is_draft"] = False
+                body["status"] = "pending"
             pushing_entity_id = body["pushing_entity_id"]
             bucket = next(
                 pe["bucket"] for pe in _PUSHING_ENTITIES_DICT["pushing-entities"] if pe["name"] == pushing_entity_id
