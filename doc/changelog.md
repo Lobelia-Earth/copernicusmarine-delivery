@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
   - This can be used in the Python Interface `Upload` or `Delivery` command, as well as in the CLI's `delivery` command.
   - The original approach where files are listed as a list of file paths, which mimes the S3 Bucket structure still remains.
   - Only one approach, either `list[path]` or `list[FileMapping]` can be specified per operation.
+  - See [Choosing the destination: source and destination](concepts.md#choosing-the-destination-source-and-destination) for details.
 
 ### Changed
 - Draft delivery extensions can now run in parallel without the risk of overwriting each other.
