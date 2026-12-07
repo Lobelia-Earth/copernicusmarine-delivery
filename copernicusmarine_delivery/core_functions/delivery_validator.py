@@ -1,3 +1,4 @@
+import os
 from collections import Counter
 from pathlib import Path
 
@@ -5,6 +6,7 @@ from copernicusmarine_delivery.core_functions.domain import (
     APILimits,
     InvalidDeliverySizeError,
     InvalidFilesError,
+    ResolvedFileMapping,
     ToUploadOperation,
 )
 from copernicusmarine_delivery.core_functions.utils import local_path_to_key_suffix
@@ -54,63 +56,56 @@ def validate_delete_files(files: list[str]) -> None:
     ...
 
 
-def validate_upload_files(files: list[str], dataset_id: str, product_id: str, anchor: str | None) -> None:
+def _validate_file(file: ResolvedFileMapping, dataset_id: str, product_id: str) -> InvalidFile | None:
+    source_path = Path(file.source)
+    if not file_exists(source_path):
+        return InvalidFile(local_path=source_path, reason="File path does not exist.")
+    if not file_not_empty(source_path):
+        return InvalidFile(local_path=source_path, reason="File is empty.")
+
+    destination = Path(file.destination)
+    if file.anchor and file.anchor not in destination.parts:
+        return InvalidFile(
+            local_path=destination,
+            reason=f"Expected anchor ({file.anchor}) was not found in local path",
+        )
+    if not file.anchor:
+        if dataset_id in destination.parts or product_id in destination.parts:
+            return InvalidFile(
+                local_path=source_path,
+                reason=(
+                    f"No anchor specified and product_id ({product_id}) or dataset_id ({dataset_id}) found in local path: "
+                    f"{file.destination}"
+                ),
+            )
+        if destination.is_absolute():
+            return InvalidFile(
+                local_path=destination,
+                reason=(
+                    f"Absolute paths are only allowed if an anchor is given: {destination}. "
+                    "This will most probably produce an invalid S3 MDS suffix. destination specific cases, please contact User Support."
+                ),
+            )
+        if not acceptable_key_suffix(str(destination), file.anchor):
+            return InvalidFile(
+                local_path=destination,
+                reason=(
+                    f"Key suffix derived from local path is not acceptable: {destination}. Forbidden patterns are: {FORBIDDEN_KEY_SUFFIX_PATTERNS}"
+                ),
+            )
+    if not file_type_supported(destination):
+        logger.warning(
+            "File extension is not supported. There might be some issues downstream. "
+            f"Supported file extensions are: {SUPPORTED_FILE_EXTENTIONS}"
+        )
+    return None
+
+
+def validate_upload_files(files: list[ResolvedFileMapping], dataset_id: str, product_id: str) -> None:
     invalid_files = []
-    for file_str in files:
-        file = Path(file_str)
-        if not file_exists(file):
-            invalid_files.append(InvalidFile(local_path=file, reason="File path does not exist."))
-            continue
-        if not file_not_empty(file):
-            invalid_files.append(InvalidFile(local_path=file, reason="File is empty."))
-            continue
-        if anchor and anchor not in file.parts:
-            invalid_files.append(
-                InvalidFile(
-                    local_path=file,
-                    reason=f"Expected anchor ({anchor}) was not found in local path: {file}",
-                )
-            )
-            continue
-        if not anchor:
-            if dataset_id in file.parts or product_id in file.parts:
-                invalid_files.append(
-                    InvalidFile(
-                        local_path=file,
-                        reason=(
-                            f"No anchor specified and product_id ({product_id}) or dataset_id ({dataset_id}) found in local path: {file}. "
-                            "This will most probably produce an invalid S3 MDS suffix. For specific cases, please contact User Support."
-                        ),
-                    )
-                )
-                continue
-            if file.is_absolute():
-                invalid_files.append(
-                    InvalidFile(
-                        local_path=file,
-                        reason=(
-                            f"Absolute paths are only allowed if an anchor is given: {file}"
-                            "This will most probably produce an invalid S3 MDS suffix. For specific cases, please contact User Support."
-                        ),
-                    )
-                )
-                continue
-            if not acceptable_key_suffix(str(file_str), anchor):
-                invalid_files.append(
-                    InvalidFile(
-                        local_path=file,
-                        reason=(
-                            f"Key suffix derived from local path is not acceptable: {file}. Forbidden patterns are: {FORBIDDEN_KEY_SUFFIX_PATTERNS}"
-                        ),
-                    )
-                )
-        if not file_type_supported(file):
-            # Just a warning for now
-            logger.warning(
-                "File extension is not supported. There might be some issues downstream. "
-                f"Supported file extensions are: {SUPPORTED_FILE_EXTENTIONS}"
-            )
-            continue
+    for file in files:
+        if invalid_file := _validate_file(file, dataset_id, product_id):
+            invalid_files.append(invalid_file)
     if invalid_files:
         raise InvalidFilesError(
             invalid_files=invalid_files,
@@ -122,15 +117,18 @@ def validate_delivery_duplicates(
     draft: Delivery | None = None,
 ) -> None:
     """
-    Duplicates are looked for on the S3 key suffix, which is what collides, not on the local path.
-    The operations of the draft they will be appended to (if any) are taken into account.
+    A local source file can only be uploaded once per delivery, and an S3 key suffix can only be written once.
+    So sources and keys are one-to-one.
     Upload and delete keys are kept apart on purpose: deleting and uploading the same file in one delivery is allowed.
+    Sources are compared as absolute normalized paths, without resolving symbolic links.
     """
     upload_keys = []
+    upload_local_sources = []
     delete_keys = []
     for operation in pending_operations:
         if isinstance(operation, ToUploadOperation):
-            upload_keys.extend(local_path_to_key_suffix(file.local_path, operation.anchor) for file in operation.files)
+            upload_local_sources.extend(os.path.normpath(os.path.abspath(file.local_path)) for file in operation.files)
+            upload_keys.extend(file.key_suffix for file in operation.files)
         elif isinstance(operation, DeleteOperation):
             delete_keys.extend(file.key_suffix for file in operation.files)
     if draft:
@@ -141,6 +139,9 @@ def validate_delivery_duplicates(
                 delete_keys.extend(file.key_suffix for file in draft_operation.files)
 
     invalid_files = [
+        InvalidFile(local_path=Path(source), reason="Same source file uploaded more than once in the delivery.")
+        for source in duplicate_files(upload_local_sources)
+    ] + [
         InvalidFile(local_path=Path(key), reason="Duplicate S3 key suffix.")
         for key in duplicate_files(upload_keys) + duplicate_files(delete_keys)
     ]

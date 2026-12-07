@@ -14,6 +14,7 @@ from tqdm.contrib.concurrent import thread_map
 from copernicusmarine_delivery.auth import fetch_keycloak_token
 from copernicusmarine_delivery.core_functions.domain import (
     ErrorFile,
+    LocalPathToS3Key,
     PutFilesResult,
     S3File,
     S3Path,
@@ -256,25 +257,25 @@ class S3Client:
 
     def upload_multiple_files(
         self,
-        s3_key_local_file_mapping: dict[Path, str],
+        local_file_s3_key_pairs: list[LocalPathToS3Key],
         raise_on_error: bool,
         chunk_size: int,
         max_concurrent_uploads: int,
         dry_run: bool,
         disable_progress_bar: bool,
     ) -> PutFilesResult:
-        logger.info(f"{'[DRY RUN]: ' if dry_run else ''}Starting to upload {len(s3_key_local_file_mapping)} files ...")
+        logger.info(f"{'[DRY RUN]: ' if dry_run else ''}Starting to upload {len(local_file_s3_key_pairs)} files ...")
         results = thread_map(
             lambda item: self.upload_file(
-                key=item[1],
-                file=item[0],
+                key=item.s3_key,
+                file=item.local_path,
                 raise_on_error=raise_on_error,
                 chunk_size=chunk_size,
                 dry_run=dry_run,
             ),
-            s3_key_local_file_mapping.items(),
+            local_file_s3_key_pairs,
             max_workers=max_concurrent_uploads,
-            total=len(s3_key_local_file_mapping),
+            total=len(local_file_s3_key_pairs),
             desc="Uploading",
             unit="file",
             disable=disable_progress_bar,

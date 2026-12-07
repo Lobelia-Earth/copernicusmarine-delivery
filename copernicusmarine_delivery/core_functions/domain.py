@@ -1,7 +1,7 @@
 from pathlib import Path
-from typing import Literal, NewType
+from typing import Literal, NamedTuple, NewType, cast
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from copernicusmarine_delivery.logger import logger
 from delivery_common.domain import (
@@ -25,11 +25,13 @@ def get_s3_key_suffix(s3_path: S3Path) -> S3KeySuffix:
 
 
 class FileToUpload(BaseModel):
-    """Pre-upload file: checksum not known yet, only available once the upload completes.
-    file_path is a local path, not S3 related yet."""
+    """
+    Pre-upload file: checksum not known yet, only available once the upload completes.
+    """
 
     file_size_mb: float
     local_path: str
+    key_suffix: str
 
 
 class ToUploadOperation(BaseModel):
@@ -37,7 +39,11 @@ class ToUploadOperation(BaseModel):
 
     operation: OperationNames = Field(default=OperationNames.upload)
     files: list[FileToUpload] = Field(default_factory=list)
-    anchor: str | None
+
+
+class LocalPathToS3Key(NamedTuple):
+    local_path: Path
+    s3_key: str
 
 
 class S3File(BaseModel):
@@ -75,6 +81,8 @@ class BaseResponse(BaseModel):
     """ID of the pushing entity."""
     dry_run: bool | None = None
     """True if this was a dry run: nothing was uploaded, deleted or published."""
+
+    model_config = ConfigDict(frozen=True)
 
     def _get_summary(self) -> GetSummaryResponse:
         """
@@ -251,7 +259,54 @@ class ResponseDelivery(BaseResponse):
         return GetSummaryResponse(message=message, uploads=uploads, failed_uploads=failed_uploads, deletes=deletes)
 
 
-class _BaseOperation(BaseModel):
+class FileMapping(BaseModel):
+    source: str
+    destination: str
+
+
+class ResolvedFileMapping(FileMapping):
+    """Internal: what the pipeline consumes. `anchor` is only set when built from plain paths (`list[str]`)."""
+
+    anchor: str | None = None
+
+
+# `operation` is the discriminator used to parse delivery files. `init=False` keeps it
+# out of the constructor signature shown by type checkers and editors; it is still parsed.
+class Upload(BaseModel):
+    operation: Literal[OperationNames.upload] = Field(default=OperationNames.upload, init=False)
+    anchor: str | None = None
+    files: list[str] | list[FileMapping]
+
+    @model_validator(mode="after")
+    def _anchor_needs_str_files(self):
+        if self.anchor and not all(isinstance(file, str) for file in self.files):
+            raise ValueError("`anchor` can only be used when `files` are plain paths (str).")
+        return self
+
+    @property
+    def resolved_files(self) -> list[ResolvedFileMapping]:
+        return [
+            ResolvedFileMapping(source=file, destination=file, anchor=self.anchor)
+            if isinstance(file, str)
+            else ResolvedFileMapping(**file.model_dump())
+            for file in self.files
+        ]
+
+    def add(self, file: str | FileMapping) -> None:
+        """Add a file to the operation.
+
+        :param file: Path of the file, or a `FileMapping`. See `File paths and anchors` in the documentation.
+        """
+        is_str = isinstance(file, str)
+        if self.files and is_str != isinstance(self.files[0], str):
+            raise ValueError("Cannot mix plain paths (str) and FileMapping in one operation.")
+        if self.anchor and not is_str:
+            raise ValueError("`anchor` can only be used when `files` are plain paths (str).")
+        cast(list[str | FileMapping], self.files).append(file)
+
+
+class Delete(BaseModel):
+    operation: Literal[OperationNames.delete] = Field(default=OperationNames.delete, init=False)
     files: list[str]
 
     def add(self, file: str) -> None:
@@ -261,17 +316,6 @@ class _BaseOperation(BaseModel):
             file: Path of the file. See :ref:`File paths and anchors <file-paths-and-anchors>`.
         """
         self.files.append(file)
-
-
-# `operation` is the discriminator used to parse delivery files. `init=False` keeps it
-# out of the constructor signature shown by type checkers and editors; it is still parsed.
-class Upload(_BaseOperation):
-    operation: Literal[OperationNames.upload] = Field(default=OperationNames.upload, init=False)
-    anchor: str | None = None
-
-
-class Delete(_BaseOperation):
-    operation: Literal[OperationNames.delete] = Field(default=OperationNames.delete, init=False)
 
 
 class DeliveryFile(BaseModel):

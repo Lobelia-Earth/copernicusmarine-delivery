@@ -13,6 +13,7 @@ from copernicusmarine_delivery.core_functions.domain import (
     APILimits,
     FileToUpload,
     InvalidDeliverySizeError,
+    ResolvedFileMapping,
     ToUploadOperation,
 )
 from copernicusmarine_delivery.core_functions.utils import (
@@ -84,7 +85,12 @@ MORE_DUPLICATED_FILES = ["file2.txt"] + [f"file1.txt" for i in range(10)]
 
 
 def _to_upload_operation(files: list[str], anchor: str | None = None) -> ToUploadOperation:
-    return ToUploadOperation(files=[FileToUpload(local_path=file, file_size_mb=1) for file in files], anchor=anchor)
+    return ToUploadOperation(
+        files=[
+            FileToUpload(local_path=file, key_suffix=local_path_to_key_suffix(file, anchor), file_size_mb=1)
+            for file in files
+        ]
+    )
 
 
 def _delete_operation(files: list[str]) -> DeleteOperation:
@@ -112,6 +118,30 @@ def test_duplicate_key_suffix_from_different_local_paths():
         validate_delivery_duplicates([_to_upload_operation(["a/dataset1/x.nc", "b/dataset1/x.nc"], anchor="dataset1")])
 
 
+@pytest.mark.parametrize("second_source", ["a.nc", "./a.nc", Path("a.nc").absolute().as_posix()])
+def test_same_source_to_different_destinations_is_rejected(second_source, caplog):
+    operation = ToUploadOperation(
+        files=[
+            FileToUpload(local_path="a.nc", key_suffix="x.nc", file_size_mb=1),
+            FileToUpload(local_path=second_source, key_suffix="y.nc", file_size_mb=1),
+        ]
+    )
+    with caplog.at_level("ERROR"):
+        with pytest.raises(InvalidFilesError):
+            validate_delivery_duplicates([operation])
+        assert caplog.text.count("Same source file uploaded more than once") == 1
+        assert "Duplicate S3 key suffix" not in caplog.text
+
+
+def test_same_source_in_different_operations_is_rejected():
+    operations: list[ToUploadOperation | DeleteOperation] = [
+        ToUploadOperation(files=[FileToUpload(local_path="a.nc", key_suffix=key, file_size_mb=1)])
+        for key in ("x.nc", "y.nc")
+    ]
+    with pytest.raises(InvalidFilesError):
+        validate_delivery_duplicates(operations)
+
+
 def test_same_file_uploaded_and_deleted_is_allowed():
     validate_delivery_duplicates([_delete_operation(["x.nc"]), _to_upload_operation(["x.nc"])])
 
@@ -137,10 +167,15 @@ def test_missing_anchor_raises(caplog):
     with caplog.at_level("ERROR"):
         with pytest.raises(InvalidFilesError):
             validate_upload_files(
-                ["tests/resources/dataset1/file1.txt"],
+                [
+                    ResolvedFileMapping(
+                        source="tests/resources/dataset1/file1.txt",
+                        destination="tests/resources/dataset1/file1.txt",
+                        anchor="does-not-exist",
+                    )
+                ],
                 "dataset1",
                 "product1",
-                anchor="does-not-exist",
             )
         assert "does-not-exist" in caplog.text
 
@@ -149,10 +184,13 @@ def test_no_anchor_and_dataset_id_in_path_is_rejected(caplog):
     with caplog.at_level("ERROR"):
         with pytest.raises(InvalidFilesError):
             validate_upload_files(
-                ["tests/resources/dataset1/file1.txt"],
+                [
+                    ResolvedFileMapping(
+                        source="tests/resources/dataset1/file1.txt", destination="tests/resources/dataset1/file1.txt"
+                    )
+                ],
                 "dataset1",
                 "product1",
-                anchor=None,
             )
         assert (
             "No anchor specified and product_id (product1) or dataset_id (dataset1) found in local path" in caplog.text
@@ -160,14 +198,16 @@ def test_no_anchor_and_dataset_id_in_path_is_rejected(caplog):
 
 
 def test_no_anchor_and_absolute_path_is_rejected(caplog):
-    path = Path("tests/resources/file1.txt").absolute()
+    file = ResolvedFileMapping(
+        source=Path("tests/resources/file1.txt").absolute().as_posix(),
+        destination=Path("tests/resources/file1.txt").absolute().as_posix(),
+    )
     with caplog.at_level("ERROR"):
         with pytest.raises(InvalidFilesError):
             validate_upload_files(
-                [str(path)],
+                [file],
                 "dataset1",
                 "product1",
-                anchor=None,
             )
         assert "Absolute paths are only allowed if an anchor is given" in caplog.text
 
@@ -178,9 +218,9 @@ _LIMITS = APILimits(max_number_of_files_per_delivery=3, max_delivery_size_gb=1, 
 def _operation(list_of_file_sizes_mb: list[int]) -> ToUploadOperation:
     return ToUploadOperation(
         files=[
-            FileToUpload(file_size_mb=size, local_path=f"file{i}.nc") for i, size in enumerate(list_of_file_sizes_mb)
+            FileToUpload(file_size_mb=size, local_path=f"file{i}.nc", key_suffix=f"file{i}.nc")
+            for i, size in enumerate(list_of_file_sizes_mb)
         ],
-        anchor=None,
     )
 
 

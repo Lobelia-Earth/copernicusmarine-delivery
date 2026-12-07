@@ -12,6 +12,7 @@ from copernicusmarine_delivery.core_functions.constants import (
     MAX_CONCURRENT_UPLOADS,
 )
 from copernicusmarine_delivery.core_functions.core_functions import upload
+from copernicusmarine_delivery.core_functions.domain import Upload
 from copernicusmarine_delivery.core_functions.utils import megabytes_to_bytes
 
 MOCK_FILES = [
@@ -29,10 +30,9 @@ def test_delivery_status_python_interface(
     ingestion_service,
 ):
     _, delivery = upload(
-        files=MOCK_FILES,
+        files=Upload(files=MOCK_FILES, anchor="dataset1").resolved_files,
         dataset_id="dataset1",
         product_id="product1",
-        anchor="dataset1",
         raise_on_upload_error=False,
         max_concurrent_uploads=MAX_CONCURRENT_UPLOADS,
         chunk_size_bytes=megabytes_to_bytes(DEFAULT_CHUNK_SIZE_MB),
