@@ -179,7 +179,7 @@ def validate_test_token_header(request) -> httpx.Response | None:
 def ingestion_service(s3_client, mock_keycloak, monkeypatch):
     """Patches http_client with an httpx-backed mock transport that mimics the ingestion service.
 
-    - PUT /delivery: creates or updates a draft delivery (kept in memory, not published), returns 201.
+    - PUT /delivery: creates a draft delivery or appends the body's operations to it (kept in memory), returns 201.
     - POST /delivery: accepts a delivery JSON, saves it to S3 (publishes it, consuming its draft), returns 201.
     - GET /delivery?is_draft=true: returns the draft with the given delivery_id, if any.
     - GET /delivery: returns all stored deliveries for the entity resolved from the token.
@@ -202,7 +202,11 @@ def ingestion_service(s3_client, mock_keycloak, monkeypatch):
             if invalid_token_response := validate_test_token_header(request):
                 return invalid_token_response
             body = json.loads(request.content)
-            drafts[body["delivery_id"]] = body
+            # Like the real service: creates the draft, or appends the new operations to the existing one.
+            if existing := drafts.get(body["delivery_id"]):
+                existing["operations"].extend(body["operations"])
+            else:
+                drafts[body["delivery_id"]] = body
             return httpx.Response(201, json=body)
 
         if path == "/v1/delivery" and request.method == "GET" and request.url.params.get("is_draft") == "true":

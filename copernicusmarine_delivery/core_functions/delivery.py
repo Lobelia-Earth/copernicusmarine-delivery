@@ -96,7 +96,8 @@ def create_and_upload_delivery(
 ) -> Delivery:
     """
     Build the delivery (on top of ``draft_delivery`` if continuing one) and send it:
-    with PUT /delivery if not ``publish`` (creates or overwrites the draft), else with POST /delivery (publishes it).
+    with PUT /delivery if not ``publish`` (creates the draft or appends ``operations`` to it; only the new operations
+    are sent), else with POST /delivery (publishes it, with all the operations).
     When publishing a draft, the body carries ``status: draft`` so the server removes the draft.
     ``draft_delivery`` is not modified: the returned delivery is a copy with the new operations appended.
     """
@@ -126,7 +127,9 @@ def create_and_upload_delivery(
         logger.debug(f"PUTting draft delivery to ingestion service at {ctx.ingestion_service_url}/delivery")
         response = http_client.put(
             f"{ctx.ingestion_service_url}/delivery",
-            json=PutDraftDeliveryRequest.from_delivery(delivery).model_dump(by_alias=True),
+            json=PutDraftDeliveryRequest.from_delivery(delivery=delivery, new_operations=operations).model_dump(
+                by_alias=True
+            ),
             headers={"Authorization": f"Bearer {fetch_keycloak_token(ctx)}"},
         )
     response.raise_for_status()

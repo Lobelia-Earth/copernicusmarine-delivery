@@ -109,6 +109,17 @@ def test_extend_with_operation(glo_mercator_bucket, skip_delivery_ids_validation
     assert len(draft.operations) == 2
 
 
+def test_extend_does_not_duplicate_existing_operations(
+    glo_mercator_bucket, skip_delivery_ids_validation, ingestion_service
+):
+    delivery_id = _new_draft("a.txt")
+    assert _extend_draft(delivery_id, "b.txt").exit_code == 0
+    assert _extend_draft(delivery_id, "c.txt").exit_code == 0
+
+    files = [file for operation in _saved_draft(delivery_id).operations for file in operation.files]
+    assert [file.key_suffix for file in files] == ["a.txt", "b.txt", "c.txt"]
+
+
 def test_extend_with_file(tmp_path, glo_mercator_bucket, skip_delivery_ids_validation, ingestion_service):
     delivery_id = _new_draft("a.txt")
     file = _delivery_file(tmp_path, [{"operation": "delete", "files": ["b.txt", "c.txt"]}])
