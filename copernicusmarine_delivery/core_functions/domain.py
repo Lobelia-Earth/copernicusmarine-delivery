@@ -336,7 +336,11 @@ class NoSuccessfulUploadsError(Exception):
     def __init__(self, error_files: list[ErrorFile]):
         for file in error_files:
             logger.error(f"Invalid file: {file}")
+        self.error_files = error_files
         super().__init__(f"All uploads failed. Errored files: {[file.local_path for file in error_files]}")
+
+    def __reduce__(self):
+        return (type(self), (self.error_files,))
 
 
 class NoIngestionBucketError(Exception):
@@ -357,7 +361,11 @@ class InvalidFilesError(Exception):
     def __init__(self, invalid_files: list[InvalidFile]):
         for file in invalid_files:
             logger.error(f"Invalid file: {file}")
-        logger.error(f"Found {len(invalid_files)} invalid files. See logs for details.")
+        self.invalid_files = invalid_files
+        super().__init__(f"Found {len(invalid_files)} invalid files. See logs for details.")
+
+    def __reduce__(self):
+        return (type(self), (self.invalid_files,))
 
 
 class InvalidDeliverySizeError(Exception):
