@@ -336,7 +336,11 @@ class NoSuccessfulUploadsError(Exception):
     def __init__(self, error_files: list[ErrorFile]):
         for file in error_files:
             logger.error(f"Invalid file: {file}")
+        self.error_files = error_files
         super().__init__(f"All uploads failed. Errored files: {[file.local_path for file in error_files]}")
+
+    def __reduce__(self):
+        return (type(self), (self.error_files,))
 
 
 class NoIngestionBucketError(Exception):
@@ -357,7 +361,11 @@ class InvalidFilesError(Exception):
     def __init__(self, invalid_files: list[InvalidFile]):
         for file in invalid_files:
             logger.error(f"Invalid file: {file}")
+        self.invalid_files = invalid_files
         super().__init__(f"Found {len(invalid_files)} invalid files. See logs for details.")
+
+    def __reduce__(self):
+        return (type(self), (self.invalid_files,))
 
 
 class InvalidDeliverySizeError(Exception):
@@ -409,11 +417,15 @@ class PutDraftDeliveryRequest(BaseModel):
     operations: list[Operation]
 
     @classmethod
-    def from_delivery(cls, delivery: Delivery) -> "PutDraftDeliveryRequest":
+    def from_delivery(cls, delivery: Delivery, new_operations: list[Operation]) -> "PutDraftDeliveryRequest":
+        """
+        ``operations`` must be only the NEW operations: the server appends them to the draft,
+        so re-sending the draft's existing operations would duplicate them.
+        """
         return cls(
             delivery_id=delivery.delivery_id,
             pushing_entity_id=delivery.pushing_entity_id,
             product_id=delivery.product_id,
             dataset_id=delivery.dataset_id,
-            operations=delivery.operations,
+            operations=new_operations,
         )
