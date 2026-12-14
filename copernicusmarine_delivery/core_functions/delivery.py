@@ -127,7 +127,9 @@ def create_and_upload_delivery(
         logger.debug(f"PUTting draft delivery to ingestion service at {ctx.ingestion_service_url}/delivery")
         response = http_client.put(
             f"{ctx.ingestion_service_url}/delivery",
-            json=PutDraftDeliveryRequest.from_delivery(delivery, operations).model_dump(by_alias=True),
+            json=PutDraftDeliveryRequest.from_delivery(delivery=delivery, new_operations=operations).model_dump(
+                by_alias=True
+            ),
             headers={"Authorization": f"Bearer {fetch_keycloak_token(ctx)}"},
         )
     response.raise_for_status()

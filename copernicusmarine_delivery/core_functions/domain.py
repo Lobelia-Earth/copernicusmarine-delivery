@@ -417,7 +417,7 @@ class PutDraftDeliveryRequest(BaseModel):
     operations: list[Operation]
 
     @classmethod
-    def from_delivery(cls, delivery: Delivery, operations: list[Operation]) -> "PutDraftDeliveryRequest":
+    def from_delivery(cls, delivery: Delivery, new_operations: list[Operation]) -> "PutDraftDeliveryRequest":
         """
         ``operations`` must be only the NEW operations: the server appends them to the draft,
         so re-sending the draft's existing operations would duplicate them.
@@ -427,5 +427,5 @@ class PutDraftDeliveryRequest(BaseModel):
             pushing_entity_id=delivery.pushing_entity_id,
             product_id=delivery.product_id,
             dataset_id=delivery.dataset_id,
-            operations=operations,
+            operations=new_operations,
         )
